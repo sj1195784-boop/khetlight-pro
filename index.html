@@ -1,192 +1,154 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="hi">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#101b2b"><title>KhetLight Pro 2.0</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KhetGuard</title>
 <style>
-
-:root{
- --bg:#07111f;--bg2:#0b1728;--panel:rgba(18,34,55,.78);--panel2:rgba(22,42,66,.9);
- --ink:#edf5ff;--muted:#91a4bd;--line:rgba(157,185,220,.16);
- --blue:#4da3ff;--cyan:#5eead4;--green:#39d98a;--red:#ff657a;--amber:#ffc46b;
- --shadow:0 18px 48px rgba(0,0,0,.28)
-}
-*{box-sizing:border-box}
-html{background:var(--bg);scroll-behavior:smooth}
-body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;
- background:radial-gradient(ellipse at 8% -5%,rgba(42,117,190,.28),transparent 38%),
- radial-gradient(ellipse at 100% 18%,rgba(28,167,151,.13),transparent 34%),
- linear-gradient(160deg,#07111f,#0b1728 55%,#091321)}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer;border:0}
-.app{width:min(100%,520px);min-height:100vh;margin:auto;padding-bottom:100px;background:transparent}
-header{position:sticky;top:0;z-index:5;padding:17px 18px 14px;display:flex;align-items:center;justify-content:space-between;
- background:rgba(7,17,31,.78);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
-h1{font-size:21px;letter-spacing:-.7px;margin:0;font-weight:850}
-.sub{font-size:11px;color:var(--muted);margin-top:4px;letter-spacing:.2px}
-.logo{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:#061426;font-size:22px;
- background:linear-gradient(135deg,#5eead4,#4da3ff);box-shadow:0 8px 25px rgba(77,163,255,.22)}
-main{padding:15px;display:grid;gap:14px}
-.page{display:none;gap:14px}.page.active{display:grid}
-.card{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(22,42,66,.88),rgba(12,27,45,.88));
- border:1px solid var(--line);border-radius:23px;padding:17px;box-shadow:var(--shadow);backdrop-filter:blur(18px)}
-.card:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(151,205,255,.35),transparent);pointer-events:none}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.title{font-size:15px;font-weight:850;margin-bottom:10px;letter-spacing:-.2px}
-.muted{color:var(--muted);font-size:12px;line-height:1.55}
-.big{font-size:36px;font-weight:900;letter-spacing:-1.5px;margin:7px 0;color:#f4f9ff}
-.pill{font-size:10px;font-weight:800;padding:6px 10px;border-radius:99px;background:rgba(145,164,189,.13);color:#c4d2e3;border:1px solid var(--line)}
-.ok{background:rgba(57,217,138,.13);color:#78edb1;border-color:rgba(57,217,138,.24)}
-.bad{background:rgba(255,101,122,.13);color:#ff9aa8;border-color:rgba(255,101,122,.24)}
-.warn{background:rgba(255,196,107,.13);color:#ffd18d;border-color:rgba(255,196,107,.24)}
-.btn{min-height:43px;background:#1a2c43;color:#eaf4ff;padding:11px 14px;border-radius:14px;font-weight:800;font-size:12px;
- border:1px solid rgba(167,196,230,.13);transition:transform .15s,filter .15s}
-.btn:active{transform:scale(.98)}.btn.blue{background:linear-gradient(135deg,#2678d5,#3e9dff);color:white;border:0}
-.btn.green{background:linear-gradient(135deg,#12845a,#22b879);color:white;border:0}
-.btn.red{background:linear-gradient(135deg,#a92d48,#e34e68);color:white;border:0}
-.btn.soft{background:rgba(143,169,199,.1);color:#d5e4f5}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions>*{flex:1;min-width:120px}
-.field{margin-top:12px}.field label{display:block;font-size:11px;font-weight:800;color:#b4c5d9;margin-bottom:6px}
-input,select,textarea{width:100%;padding:12px 13px;border:1px solid rgba(157,185,220,.2);border-radius:13px;
- background:rgba(5,15,28,.55);color:var(--ink);outline:none}
-input::placeholder,textarea::placeholder{color:#71859f}
-input:focus,select:focus,textarea:focus{border-color:rgba(77,163,255,.75);box-shadow:0 0 0 3px rgba(77,163,255,.1)}
-select option{background:#102138;color:#fff}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
-.stat{background:rgba(5,15,28,.42);border:1px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center}
-.stat b{display:block;font-size:17px;color:#f2f8ff}.stat span{font-size:10px;color:var(--muted);font-weight:750}
-.meter{height:9px;background:rgba(145,164,189,.14);border-radius:20px;overflow:hidden;margin:13px 0 7px}
-.meter i{height:100%;display:block;background:linear-gradient(90deg,#ffc46b,#39d98a,#5eead4);width:0;border-radius:20px;transition:width .3s}
-.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);z-index:8;
- display:grid;grid-template-columns:repeat(4,1fr);padding:9px 7px calc(9px + env(safe-area-inset-bottom));
- background:rgba(7,17,31,.88);backdrop-filter:blur(22px);border-top:1px solid var(--line)}
-.nav button{background:none;color:#8195ae;font-size:10px;font-weight:800;display:grid;gap:4px;justify-items:center;padding:5px}
-.nav button b{font-size:20px;line-height:1.1}.nav button.active{color:#6db7ff}
-.photo{background:linear-gradient(145deg,#07111f,#14263b);color:#8da5c0;border:1px dashed rgba(145,177,213,.25);
- border-radius:17px;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:12px}
-.photo img,.photo video{width:100%;height:100%;object-fit:cover}
-.notice{background:rgba(77,163,255,.09);border:1px solid rgba(77,163,255,.18);border-radius:15px;padding:12px;color:#b9d9fa;font-size:11px;line-height:1.55}
-.log{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
-.thumb{width:58px;height:58px;border-radius:12px;object-fit:cover;background:#14263b}
-.login{position:fixed;inset:0;background:radial-gradient(ellipse at 15% 5%,rgba(46,126,203,.3),transparent 40%),#07111f;
- z-index:20;display:grid;place-items:center;padding:18px}
-.loginbox{width:min(420px,100%);background:linear-gradient(145deg,rgba(22,42,66,.96),rgba(10,24,41,.98));
- border:1px solid rgba(157,185,220,.2);border-radius:28px;padding:24px;box-shadow:0 25px 70px rgba(0,0,0,.42)}
-.loginbox h2{margin:12px 0 5px;font-size:24px;letter-spacing:-.8px}
-.hidden{display:none!important}.bar{height:7px;border-radius:9px;background:rgba(145,164,189,.15);overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4da3ff,#5eead4)}
-.chat{background:rgba(5,15,28,.45);border:1px solid var(--line);border-radius:15px;padding:13px;white-space:pre-wrap;font-size:12px;line-height:1.6;min-height:70px;color:#d7e7f8}
-.switchrow{display:flex;gap:8px;align-items:center}.switchrow input{width:auto;accent-color:#4da3ff}
-@media(min-width:700px){body{padding:20px 0}.app{border:1px solid var(--line);border-radius:28px;overflow:hidden;min-height:calc(100vh - 40px)}}
-
+*{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
+body{background:#f2f2f2}
+.top{background:#111;color:#fff;padding:22px 18px 55px;border-radius:0 0 28px 28px}
+.top small{color:#aaa}
+.top h1{font-size:26px;margin-top:4px}
+.card{background:#fff;margin:-38px 16px 14px;border-radius:22px;padding:18px;box-shadow:0 4px 18px #0002}
+.big{font-size:34px;font-weight:800}
+.green{color:#00b894}.red{color:#e74c3c}
+.row{display:flex;gap:12px;margin:0 16px 14px}
+.box{flex:1;background:#fff;border-radius:20px;padding:16px;text-align:center;box-shadow:0 4px 14px #0001}
+.box b{font-size:20px;display:block;margin-top:6px}
+.btn{display:block;width:calc(100% - 32px);margin:0 16px 14px;background:#1dd1a1;color:#fff;border:0;padding:17px;border-radius:30px;font-size:18px;font-weight:700}
+img.photo{width:calc(100% - 32px);margin:0 16px 14px;border-radius:22px;display:block}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:13px;border-top:1px solid #eee;font-size:22px}
+.page{display:none;padding-bottom:85px}.page.on{display:block}
+input{width:100%;padding:15px;border:1px solid #ddd;border-radius:14px;font-size:17px;margin:8px 0}
 </style>
 </head>
 <body>
-<div class="login" id="login">
- <div class="loginbox"><div class="logo">🌾</div><h2>KhetLight Pro 2.0</h2><p class="muted">एक ऐप, दो मोड। पहले अपना नाम और ट्यूबवेल ID चुनें।</p>
- <div class="field"><label>आपका नाम</label><input id="userName" placeholder="जैसे: रामलाल"></div>
- <div class="field"><label>ट्यूबवेल ID / किसान कोड</label><input id="deviceId" placeholder="जैसे: KHET01" maxlength="24"></div>
- <div class="field"><label>इस फोन का मोड</label><select id="deviceRole"><option value="field">खेत वाला फोन (कैमरा)</option><option value="home">घर वाला फोन (देखने वाला)</option></select></div>
- <button class="btn blue" style="width:100%;margin-top:14px" id="enterBtn">ऐप खोलें</button><p class="muted" style="margin-top:12px">दोनों फोन में एक ही ट्यूबवेल ID डालें। Firebase सेटअप के बाद ही इंटरनेट सिंक चलेगा।</p></div>
+<div id="home" class="page on">
+<div class="top"><small>नमस्ते किसान भाई 🙏</small><h1>खेत की हालत</h1></div>
+<div class="card"><small>⚡ लाइट</small><div class="big" id="light">--</div><small id="volt">Voltage: --</small></div>
+<div class="row">
+<div class="box">🌀 मोटर<b id="motor">--</b></div>
+<div class="box">🔋 बैटरी<b id="batt">--%</b></div>
 </div>
-<div class="app">
-<header><div><h1>KhetLight <span style="color:#d18a20">Pro 2.0</span></h1><div class="sub" id="headerSub">स्मार्ट ट्यूबवेल मॉनिटर</div></div><div class="logo">🌱</div></header>
-<main>
-<section class="page active" id="home">
- <div class="card">
-  <div class="row"><span class="muted">ट्यूबवेल की स्थिति</span><span class="pill warn" id="statePill">कनेक्शन बाकी</span></div>
-  <div class="big" id="stateText">अज्ञात</div><div class="muted" id="lastSeen">अभी तक कोई अपडेट नहीं</div>
-  <div class="meter"><i id="meterFill"></i></div><div class="row muted"><span>मीटर रीडिंग</span><b id="meterText">-- / 100</b></div>
-    <div class="stats" style="margin-top:13px"><div class="stat"><span>इंडिकेटर</span><b id="lightText">--</b></div><div class="stat"><span>कनेक्शन</span><b id="connText">OFF</b></div><div class="stat"><span>फोटो</span><b id="photoCount">0</b></div></div>
-  <div class="actions" id="fieldActions"><button class="btn green" id="onBtn">चालू दर्ज करें</button><button class="btn red" id="offBtn">बंद दर्ज करें</button></div>
- </div>
- <div class="card" id="fieldPanel"><div class="title">खेत वाले फोन का कंट्रोल</div><p class="muted">कैमरा चालू रखकर हर 20 सेकंड में फोटो कैप्चर होगी। फोटो Firebase Realtime Database में छोटी JPEG के रूप में सिंक होगी। ऐप खुला और स्क्रीन चालू रखें।</p>
- <div class="row" style="margin-top:12px"><span class="muted">ऑटो फोटो कैप्चर</span><span class="pill" id="captureState">बंद</span></div>
- <div class="actions"><button class="btn blue" id="startCapture">20 सेकंड फोटो शुरू</button><button class="btn soft" id="stopCapture">रोकें</button></div>
- <div class="photo" id="localPreview" style="margin-top:12px">कैमरा अभी शुरू नहीं हुआ</div>
- <video id="cameraVideo" class="hidden" autoplay playsinline muted></video>
- <canvas id="cameraCanvas" class="hidden"></canvas>
- <div class="actions"><button class="btn soft" id="manualCapture">अभी फोटो लें</button><button class="btn soft" id="choosePhoto">गैलरी से चुनें</button></div><input type="file" accept="image/*" id="photoFile" class="hidden">
- <div class="field"><label>मीटर रीडिंग (0-100)</label><input type="number" min="0" max="100" id="meterInput" placeholder="रीडिंग"></div>
- <div class="field"><label>इंडिकेटर लाइट</label><select id="lightInput"><option value="चालू">चालू</option><option value="बंद">बंद</option><option value="पता नहीं">पता नहीं</option></select></div>
- <button class="btn blue" id="saveState" style="width:100%;margin-top:12px">स्थिति अपडेट करें</button>
- </div>
- <div class="card"><div class="title">घर वाले फोन का लाइव व्यू</div><div class="muted">नवीनतम प्राप्त फोटो</div><div class="photo" id="remotePreview" style="margin-top:10px">अभी फोटो प्राप्त नहीं हुई</div><div class="muted" id="remotePhotoTime" style="margin-top:7px">--</div><button class="btn soft" id="askAI" style="width:100%;margin-top:12px">AI से इस फोटो की जाँच करवाएँ</button><div class="chat" id="aiResult" style="margin-top:10px">AI रिपोर्ट अभी उपलब्ध नहीं है। फोटो चुनकर Ask करें।</div></div>
-</section>
-<section class="page" id="connect">
- <div class="card"><div class="title">Firebase कनेक्शन</div><p class="muted">यह ऐप Firebase Realtime Database + Anonymous Authentication इस्तेमाल करता है। तुम्हारा KhetLight-Pro Firebase प्रोजेक्ट इस ऐप में जोड़ा गया है। Anonymous Authentication enable होने और सुरक्षित Database Rules सेट होने के बाद सिंक चलेगा।</p>
- <div class="field"><label>Firebase API Key</label><input id="fbApiKey" placeholder="AIza..."></div><div class="field"><label>Auth Domain</label><input id="fbAuthDomain" placeholder="your-project.firebaseapp.com"></div><div class="field"><label>Database URL</label><input id="fbDbUrl" placeholder="https://your-project-default-rtdb.firebaseio.com"></div><div class="field"><label>Project ID</label><input id="fbProjectId" placeholder="your-project-id"></div><div class="field"><label>App ID</label><input id="fbAppId" placeholder="1:...:web:..."></div>
- <button class="btn blue" id="saveFirebase" style="width:100%;margin-top:13px">Firebase सेटिंग सेव करके कनेक्ट करें</button><div class="row" style="margin-top:12px"><span class="muted">कनेक्शन</span><span class="pill warn" id="firebaseBadge">सेटअप बाकी</span></div><p class="muted" id="firebaseMsg" style="margin-top:8px">Firebase config पहले से भरा है। Authentication और Database permissions तैयार होने के बाद कनेक्शन टेस्ट होगा।</p></div>
- <div class="card"><div class="title">सेटअप के स्टेप्स</div><ol class="muted" style="padding-left:19px;line-height:1.8"><li>console.firebase.google.com खोलकर नया project बनाओ।</li><li>Project settings → Your apps → Web app जोड़ो।</li><li>दिखने वाली config से ऊपर के पाँच मान भरो।</li><li>Authentication → Sign-in method में Anonymous enable करो।</li><li>Realtime Database बनाओ और नीचे दिए Rules लगाओ।</li><li>दोनों फोन में यही config डालो।</li></ol><div class="notice" style="margin-top:12px">Database Rules को public read/write मत करना। नीचे दिए गए rules केवल शुरुआती परीक्षण के लिए हैं। Anonymous sign-in वाला कोई भी व्यक्ति अनुमानित device ID का डेटा पढ़/लिख सकता है, इसलिए असली किसानों/निजी फोटो के साथ इन्हें इस्तेमाल न करें।</div><textarea id="rulesText" rows="8" readonly style="margin-top:10px;font-size:11px">{
-  "rules": {
-    "devices": {
-      "$deviceId": {
-        ".read": "auth != null",
-        ".write": "auth != null",
-        "state": { ".validate": "newData.hasChildren(['status','updatedAt'])" },
-        "latestPhoto": { ".validate": "newData.isString() && newData.val().length < 500000" }
-      }
-    }
-  }
-}</textarea><button class="btn soft" id="copyRules" style="width:100%;margin-top:8px">Rules कॉपी करें</button><p class="muted" style="margin-top:8px">चेतावनी: ये खुले demo rules हैं, सुरक्षित production rules नहीं। इन्हें सार्वजनिक ऐप या असली किसानों के निजी डेटा के लिए इस्तेमाल न करें। लॉन्च से पहले अलग-अलग किसान खातों, डिवाइस pairing और owner-based Database Rules लागू करना जरूरी है।</p></div>
-</section>
-<section class="page" id="ai">
- <div class="card"><div class="title">AI सेटअप (Ask only)</div><p class="muted">AI सिर्फ तुम्हारे Ask बटन दबाने पर फोटो का विश्लेषण करेगा। Gemini API key Google AI Studio से मिलती है। API key निजी रखो और साझा फोन पर सेव न करो।</p><div class="field"><label>Gemini API Key</label><input id="geminiKey" type="password" placeholder="AIza..."></div><div class="field"><label>Gemini मॉडल</label><input id="geminiModel" value="gemini-2.5-flash" placeholder="gemini-2.5-flash"></div><label class="switchrow" style="margin-top:12px"><input type="checkbox" id="rememberAI"> इस फोन में API key सेव करें</label><button class="btn blue" id="saveAI" style="width:100%;margin-top:12px">AI सेटिंग सेव करें</button><div class="notice" style="margin-top:12px">AI फोटो से केवल दृश्य संकेत बताएगा। यह बिजली की सुरक्षा, मोटर की वास्तविक चालू स्थिति या खराबी का प्रमाण नहीं है। महत्वपूर्ण निर्णय मशीन के सुरक्षित मीटर/इंडिकेटर और योग्य व्यक्ति से सत्यापित करें।</div></div>
-</section>
-<section class="page" id="history"><div class="card"><div class="row"><div class="title">फोटो और अपडेट हिस्ट्री</div><button class="btn soft" id="clearHistory">साफ़ करें</button></div><div id="historyList" class="muted">अभी कोई रिकॉर्ड नहीं।</div></div></section>
-</main>
-<nav class="nav"><button class="active" data-page="home"><b>⌂</b>होम</button><button data-page="connect"><b>⇄</b>कनेक्शन</button><button data-page="ai"><b>✦</b>AI</button><button data-page="history"><b>◷</b>हिस्ट्री</button></nav>
+<img class="photo" id="photo">
+<button class="btn" onclick="aiBata()">🤖 AI से पूछो, बता</button>
+<p style="text-align:center;color:#888" id="time">अभी कोई फोटो नहीं आई</p>
 </div>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getDatabase, ref, set, update, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
-const $=id=>document.getElementById(id);
-const DEFAULT_FIREBASE_CONFIG = {
- apiKey: "AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",
- authDomain: "khetlight-pro.firebaseapp.com",
- databaseURL: "https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",
- projectId: "khetlight-pro",
- storageBucket: "khetlight-pro.firebasestorage.app",
- messagingSenderId: "1050487455973",
- appId: "1:1050487455973:web:845ec6a94bb2bfdeac540c"
+<div id="khet" class="page">
+<div class="top"><small>Khet Phone Setup</small><h1>मीटर कैमरा</h1></div>
+<div class="card">
+<label>Device ID</label><input id="devId" placeholder="KHET01">
+<button class="btn" style="width:100%;margin:8px 0" onclick="startKhet()">▶️ चालू करो</button>
+<p id="khetStatus">बंद है</p>
+</div>
+<video id="cam" autoplay playsinline style="width:calc(100% - 32px);margin:0 16px;border-radius:22px"></video>
+</div>
+<div class="nav"><span onclick="show('home')">🏠</span><span onclick="show('khet')">📷</span></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCIB2QyMjLwY0LD4h4BJ5NlZCn6ErZL1c",
+  authDomain: "khetlight-pro.firebaseapp.com",
+  databaseURL: "https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "khetlight-pro",
+  storageBucket: "khetlight-pro.firebasestorage.app",
+  messagingSenderId: "1050487455973",
+  appId: "1:1050487455973:web:845ec9a94bb2bfdeac540c"
 };
-let profile=JSON.parse(localStorage.getItem('kl_profile')||'null'),
- fbCfg=JSON.parse(localStorage.getItem('kl_firebase')||'null')||DEFAULT_FIREBASE_CONFIG,
- app,auth,db,unsub=null,stream=null,timer=null,latestPhoto='',localPhoto='',
- logs=JSON.parse(localStorage.getItem('kl_logs')||'[]'),devicePath='';
-function msg(t){$('firebaseMsg').textContent=t}
-function badge(t,cls='warn'){$('firebaseBadge').textContent=t;$('firebaseBadge').className='pill '+cls}
-function saveProfile(){localStorage.setItem('kl_profile',JSON.stringify(profile))}
-function enter(){let name=$('userName').value.trim(),id=$('deviceId').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,24),role=$('deviceRole').value;if(!name||!id){alert('नाम और ट्यूबवेल ID भरें।');return}profile={name,id,role};saveProfile();$('login').classList.add('hidden');initUI();if(fbCfg)connectFirebase()}
-$('enterBtn').onclick=enter;
-function initUI(){if(!profile)return;$('login').classList.add('hidden');$('headerSub').textContent=profile.name+' • '+profile.id+' • '+(profile.role==='field'?'खेत वाला फोन':'घर वाला फोन');$('fieldPanel').classList.toggle('hidden',profile.role!=='field');$('fieldActions').classList.toggle('hidden',profile.role!=='field');$('askAI').disabled=false;renderHistory()}
-function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id==='history')renderHistory()}
-document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
-function cfgFromInputs(){return {apiKey:$('fbApiKey').value.trim(),authDomain:$('fbAuthDomain').value.trim(),databaseURL:$('fbDbUrl').value.trim(),projectId:$('fbProjectId').value.trim(),appId:$('fbAppId').value.trim()}}
-function fillCfg(){if(fbCfg){$('fbApiKey').value=fbCfg.apiKey||'';$('fbAuthDomain').value=fbCfg.authDomain||'';$('fbDbUrl').value=fbCfg.databaseURL||'';$('fbProjectId').value=fbCfg.projectId||'';$('fbAppId').value=fbCfg.appId||''}}
-$('saveFirebase').onclick=()=>{let c=cfgFromInputs();if(Object.values(c).some(v=>!v)){alert('Firebase के सभी पाँच config मान भरें।');return}fbCfg=c;localStorage.setItem('kl_firebase',JSON.stringify(c));connectFirebase()};
-async function connectFirebase(){try{if(!fbCfg)throw Error('पहले Firebase config भरें।');badge('कनेक्ट हो रहा है');msg('Firebase से संपर्क हो रहा है…');if(!app){app=initializeApp(fbCfg);auth=getAuth(app);db=getDatabase(app)}if(!auth.currentUser)await signInAnonymously(auth);devicePath='devices/'+profile.id;badge('कनेक्टेड','ok');$('connText').textContent='ON';msg('Firebase जुड़ गया। इस ID वाले दूसरे फोन में भी यही config डालें।');if(unsub)unsub();unsub=onValue(ref(db,devicePath),snap=>{let v=snap.val()||{};if(v.state)renderState(v.state);if(v.latestPhoto){latestPhoto=v.latestPhoto;$('remotePreview').innerHTML='';let im=document.createElement('img');im.src=latestPhoto;$('remotePreview').appendChild(im);$('remotePhotoTime').textContent='फोटो समय: '+(v.photoAt?new Date(v.photoAt).toLocaleString('hi-IN'):'अभी');$('photoCount').textContent=String((Number($('photoCount').textContent)||0)+0)}},e=>{badge('त्रुटि','bad');msg(e.message)})}catch(e){badge('कनेक्शन फेल','bad');$('connText').textContent='OFF';msg('Firebase error: '+e.message+' | config, Anonymous Auth और Database जाँचें।')}}
-function renderState(s){$('stateText').textContent=s.status||'अज्ञात';$('statePill').textContent=s.status||'अज्ञात';$('statePill').className='pill '+(s.status==='चालू'?'ok':s.status==='बंद'?'bad':'warn');$('lightText').textContent=s.light||'--';$('meterText').textContent=(s.meter??'--')+' / 100';$('meterFill').style.width=Math.max(0,Math.min(100,Number(s.meter)||0))+'%';$('lastSeen').textContent='आखिरी अपडेट: '+(s.updatedAt?new Date(s.updatedAt).toLocaleString('hi-IN'):'--')}
-async function publishState(status,meter,light){if(!db){alert('पहले कनेक्शन टैब में Firebase सेटअप करें।');return}try{let s={status,meter:Number(meter)||0,light,updatedAt:Date.now(),by:profile.name};await set(ref(db,devicePath+'/state'),s);addLog('स्थिति',status+' • मीटर '+s.meter+' • लाइट '+light)}catch(e){alert('अपडेट नहीं हुआ: '+e.message)}}
-$('onBtn').onclick=()=>publishState('चालू',$('meterInput').value,$('lightInput').value);$('offBtn').onclick=()=>publishState('बंद',$('meterInput').value,'बंद');
-$('saveState').onclick=()=>{let n=Number($('meterInput').value);if(!Number.isFinite(n)||n<0||n>100){alert('मीटर 0 से 100 के बीच डालें।');return}publishState($('lightInput').value==='चालू'?'चालू':$('lightInput').value==='बंद'?'बंद':'जाँच बाकी',n,$('lightInput').value)};
-async function startCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error('इस Chrome/URL पर कैमरा उपलब्ध नहीं। HTTPS पर ऐप खोलें।');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false});$('cameraVideo').srcObject=stream;await $('cameraVideo').play();$('localPreview').innerHTML='कैमरा तैयार है';}catch(e){alert('कैमरा नहीं खुला: '+e.message)}}
-function compressPhoto(dataUrl){return new Promise(resolve=>{let im=new Image();im.onload=()=>{let c=document.createElement('canvas'),max=480,scale=Math.min(1,max/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.48))};im.src=dataUrl})}
-async function capture(){if(!stream)await startCamera();if(!stream)return;let v=$('cameraVideo'),c=$('cameraCanvas');if(!v.videoWidth)return; c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);let raw=c.toDataURL('image/jpeg',.8);localPhoto=await compressPhoto(raw);showLocal(localPhoto);await uploadPhoto(localPhoto)}
-function showLocal(src){$('localPreview').innerHTML='';let im=document.createElement('img');im.src=src;$('localPreview').appendChild(im)}
-async function uploadPhoto(src){if(!db){msg('फोटो फोन में है, लेकिन Firebase कनेक्शन नहीं है।');addLog('फोटो','केवल इस फोन में');return}try{await update(ref(db,devicePath),{latestPhoto:src,photoAt:Date.now(),photoBy:profile.name});addLog('फोटो','Firebase पर भेजी गई');$('remotePhotoTime').textContent='अपलोड: अभी';}catch(e){alert('फोटो अपलोड नहीं हुई: '+e.message+'। Firebase Database limits/rules जाँचें।')}}
-$('startCapture').onclick=async()=>{if(profile.role!=='field')return;await startCamera();if(!stream)return;if(timer)clearInterval(timer);$('captureState').textContent='चालू';await capture();timer=setInterval(capture,20000)};
-$('stopCapture').onclick=()=>{if(timer)clearInterval(timer);timer=null;$('captureState').textContent='बंद';if(stream){stream.getTracks().forEach(t=>t.stop());stream=null} $('cameraVideo').srcObject=null};
-$('manualCapture').onclick=capture;$('choosePhoto').onclick=()=>$('photoFile').click();
-$('photoFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;if(f.size>8*1024*1024){alert('8 MB से छोटी फोटो चुनें।');return}let r=new FileReader();r.onload=async()=>{localPhoto=await compressPhoto(r.result);showLocal(localPhoto);await uploadPhoto(localPhoto)};r.readAsDataURL(f)};
-function addLog(type,detail){logs.unshift({type,detail,at:Date.now(),photo:type==='फोटो'?localPhoto:''});logs=logs.slice(0,40);localStorage.setItem('kl_logs',JSON.stringify(logs));renderHistory()}
-function renderHistory(){let el=$('historyList');el.innerHTML='';if(!logs.length){el.textContent='अभी कोई रिकॉर्ड नहीं।';return}logs.forEach(x=>{let d=document.createElement('div');d.className='log';if(x.photo){let im=document.createElement('img');im.className='thumb';im.src=x.photo;d.appendChild(im)}let t=document.createElement('div');let b=document.createElement('b');b.textContent=x.type+' • '+x.detail;let p=document.createElement('div');p.className='muted';p.textContent=new Date(x.at).toLocaleString('hi-IN');t.append(b,p);d.appendChild(t);el.appendChild(d)})}
-$('clearHistory').onclick=()=>{if(confirm('इस फोन की हिस्ट्री हटाएँ?')){logs=[];localStorage.setItem('kl_logs','[]');renderHistory()}}
-$('saveAI').onclick=()=>{let key=$('geminiKey').value.trim(),model=$('geminiModel').value.trim()||'gemini-2.5-flash';if(!key){alert('Gemini API key डालें।');return}sessionStorage.setItem('kl_gemini_key',key);sessionStorage.setItem('kl_gemini_model',model);if($('rememberAI').checked){localStorage.setItem('kl_gemini_key',key);localStorage.setItem('kl_gemini_model',model)}else{localStorage.removeItem('kl_gemini_key');localStorage.removeItem('kl_gemini_model')}alert('AI सेटिंग सेव हुई।')}
-$('askAI').onclick=async()=>{let key=$('geminiKey').value.trim()||sessionStorage.getItem('kl_gemini_key')||localStorage.getItem('kl_gemini_key'),model=$('geminiModel').value.trim()||localStorage.getItem('kl_gemini_model')||'gemini-2.5-flash',photo=latestPhoto||localPhoto;if(!key){alert('AI टैब में Gemini API key सेट करें।');return}if(!photo){alert('पहले फोटो प्राप्त करें या खेत वाले फोन से फोटो लें।');return}$('aiResult').textContent='AI फोटो जाँच रहा है…';try{let base64=photo.split(',')[1],mime=photo.slice(5,photo.indexOf(';'));let prompt='इस कृषि ट्यूबवेल पैनल की फोटो का सावधानी से दृश्य विश्लेषण करो। केवल स्पष्ट रूप से दिखने वाली इंडिकेटर लाइट और मीटर डिस्प्ले का वर्णन करो। यदि अस्पष्ट हो तो अनिश्चित कहो। मशीन चालू/बंद होने का दावा केवल फोटो के स्पष्ट संकेत पर भी निश्चित प्रमाण के रूप में मत करो। हिंदी में छोटा उत्तर दो: दिख रहा है, संभावित अर्थ, क्या स्पष्ट नहीं है।';let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:base64}}]}],generationConfig:{temperature:.2,maxOutputTokens:300}})});let j=await res.json();if(!res.ok)throw Error(j.error?.message||'Gemini API error');$('aiResult').textContent=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'AI ने कोई उत्तर नहीं दिया।';addLog('AI जाँच','फोटो का विश्लेषण किया')}catch(e){$('aiResult').textContent='AI जाँच विफल: '+e.message}}
-$('copyRules').onclick=async()=>{try{await navigator.clipboard.writeText($('rulesText').value);alert('Rules कॉपी हो गए।')}catch(e){$('rulesText').select();alert('टेक्स्ट चुन लिया है, Copy करें।')}}
-fillCfg();if(profile){$('userName').value=profile.name;$('deviceId').value=profile.id;$('deviceRole').value=profile.role;initUI();}let savedKey=localStorage.getItem('kl_gemini_key');if(savedKey){$('geminiKey').value=savedKey;$('geminiModel').value=localStorage.getItem('kl_gemini_model')||'gemini-2.5-flash';$('rememberAI').checked=true}if(profile){fillCfg();}
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+let lastLight = null;
+
+function show(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+}
+
+firebase.auth().signInAnonymously().then(()=>{
+  const id = localStorage.getItem('devId') || 'KHET01';
+  db.ref('devices/'+id+'/latest').on('value', s=>{
+    const d = s.val(); if(!d) return;
+    if(d.photo) document.getElementById('photo').src = d.photo;
+    document.getElementById('batt').innerText = (d.battery ?? '--') + '%';
+    document.getElementById('volt').innerText = 'Voltage: ' + (d.voltage ?? '--') + 'V';
+    const lightOn = d.voltage >= 150;
+    const el = document.getElementById('light');
+    el.innerText = lightOn ? '🟢 लाइट है' : '🔴 लाइट नहीं';
+    el.className = 'big ' + (lightOn ? 'green' : 'red');
+    document.getElementById('motor').innerText = d.motor ? '🟢 चालू' : '🔴 बंद';
+    document.getElementById('time').innerText =
+      'आखिरी फोटो: ' + new Date(d.time).toLocaleTimeString('hi-IN');
+    if(lastLight === false && lightOn) alarm('⚡ खेत में लाइट आ गई');
+    lastLight = lightOn;
+  });
+});
+
+function alarm(msg){
+  alert(msg);
+  try{
+    const a = new AudioContext(), o = a.createOscillator();
+    o.frequency.value = 880; o.connect(a.destination);
+    o.start(); setTimeout(()=>o.stop(), 3000);
+  }catch(e){}
+  if(navigator.vibrate) navigator.vibrate([500,200,500,200,500]);
+}
+     </script>
+     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+let lastUnit = null;
+
+async function startKhet(){
+  const id = document.getElementById('devId').value.trim() || 'KHET01';
+  localStorage.setItem('devId', id);
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video:{facingMode:'environment'}, audio:false
+  });
+  document.getElementById('cam').srcObject = stream;
+  document.getElementById('khetStatus').innerText = '🟢 चालू है, हर 1 मिनट में फोटो जाएगी';
+  capture(id);
+  setInterval(()=>capture(id), 60000);
+}
+
+async function capture(id){
+  const v = document.getElementById('cam');
+  if(!v.videoWidth) return;
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = v.videoHeight * 640 / v.videoWidth;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const photo = c.toDataURL('image/jpeg', 0.6);
+
+  let voltage = 0, unit = null;
+  try{
+    const r = await Tesseract.recognize(photo, 'eng');
+    const nums = (r.data.text.match(/\d+(\.\d+)?/g) || []).map(Number);
+    voltage = nums.find(n=>n>=100 && n<=300) || 0;
+    unit = nums.find(n=>n>300) || null;
+  }catch(e){}
+
+  const motor = (unit !== null && lastUnit !== null && unit > lastUnit);
+  if(unit !== null) lastUnit = unit;
+
+  let battery = null;
+  try{
+    const b = await navigator.getBattery();
+    battery = Math.round(b.level * 100);
+  }catch(e){}
+
+  await firebase.auth().signInAnonymously();
+  db.ref('devices/'+id+'/latest').set({
+    photo, voltage, motor, battery, time: Date.now()
+  });
+  document.getElementById('khetStatus').innerText =
+    '🟢 भेज दी ' + new Date().toLocaleTimeString('hi-IN') +
+    ' | Voltage: ' + voltage + 'V';
+}
+
+function aiBata(){
+  alert('AI वाला हिस्सा अगले step में जोड़ेंगे, पहले meter test कर लें');
+}
 </script>
-</body></html>
+</body>
+</html>
