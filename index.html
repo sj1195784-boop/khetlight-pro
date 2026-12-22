@@ -63,7 +63,8 @@ label{font-weight:bold}
 <button onclick="startCamera()">▶️ कैमरा चालू करो</button></div>
 <div class="card plain"><h2>आखिरी तस्वीर</h2>
 <img id="latestPhoto" style="display:none"><p id="photoMessage" class="small">अभी कोई तस्वीर नहीं मिली।</p></div>
-</section> <section id="aiPage" class="page">
+</section>
+<section id="aiPage" class="page">
 <div class="card"><h2>🤖 खेत से सवाल पूछें</h2>
 <div id="chatArea" class="chat-area"></div>
 <input id="chatInput" placeholder="जैसे: Light aaye to alarm laga de">
@@ -96,7 +97,7 @@ label{font-weight:bold}
 <button onclick="showPage('settingsPage',this)">⚙️<br>सेटिंग</button>
 </nav>
 <script>
-  const firebaseConfig={apiKey:"AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",authDomain:"khetlight-pro.firebaseapp.com",databaseURL:"https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"khetlight-pro",storageBucket:"khetlight-pro.firebasestorage.app",messagingSenderId:"1050487455973",appId:"1:1050487455973:web:845ec9a94bb2bfdeac540c"};
+const firebaseConfig={apiKey:"AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",authDomain:"khetlight-pro.firebaseapp.com",databaseURL:"https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"khetlight-pro",storageBucket:"khetlight-pro.firebasestorage.app",messagingSenderId:"1050487455973",appId:"1:1050487455973:web:845ec9a94bb2bfdeac540c"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.database();
 let latestData=null,lastLight=null,lastMotor=null,camTimer=null;
@@ -176,7 +177,8 @@ alert(msg);
 if(navigator.vibrate)navigator.vibrate([500,200,500]);
 try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();setTimeout(()=>o.stop(),2500);}catch(e){}
 try{const s=new SpeechSynthesisUtterance(msg);s.lang='hi-IN';speechSynthesis.speak(s);}catch(e){}
-} async function startCamera(){
+}
+async function startCamera(){
 try{await navigator.wakeLock.request('screen');}catch(e){}
 try{
 const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
@@ -185,6 +187,22 @@ $('camStatus').textContent='🟢 चालू है, हर 1 मिनट म�
 capturePhoto();clearInterval(camTimer);camTimer=setInterval(capturePhoto,60000);
 }catch(e){alert('कैमरा चालू नहीं हुआ: '+e.message);}
 }
+async function analyzePhotoWithAI(photo){
+const key=localStorage.getItem('geminiKey');
+if(!key)return null;
+const photoData=photo.substring(photo.indexOf(',')+1);
+const body={contents:[{parts:[
+{text:'Ye khet ke tubewell meter/panel ki photo hai. Sirf JSON do, aur kuch nahi. Format: {"light":true/false,"voltage":number ya null,"unit":number ya null,"motor":true/false/null}. Light ka matlab bijli aa rahi hai ya nahi, meter display ya indicator light dekh ke batao. Jo saaf na dikhe use null rakho, andaza mat lagao.'},
+{inline_data:{mime_type:'image/jpeg',data:photoData}}
+]}]};
+try{
+const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+key,{
+method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const j=await res.json();
+const txt=j.candidates[0].content.parts[0].text;
+return JSON.parse(txt.replace(/```json|```/g,'').trim());
+}catch(e){return null;}
+}
 async function capturePhoto(){
 const v=$('cam');if(!v.videoWidth)return;
 const c=document.createElement('canvas');
@@ -192,23 +210,24 @@ const scale=Math.min(640/v.videoWidth,1);
 c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);
 c.getContext('2d').drawImage(v,0,0,c.width,c.height);
 const photo=c.toDataURL('image/jpeg',0.65);
+const ai=await analyzePhotoWithAI(photo);
 let text='';
 try{const r=await Tesseract.recognize(photo,'eng');text=r.data.text||'';}catch(e){}
 const nums=(text.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
-const voltage=nums.find(n=>n>=100&&n<=300)??null;
-const unit=nums.find(n=>n>300)??null;
-let motor=null;const old=Number(localStorage.getItem('previousUnit'));
+const voltage=ai?.voltage??nums.find(n=>n>=100&&n<=300)??null;
+const unit=ai?.unit??nums.find(n=>n>300)??null;
+let motor=ai?.motor??null;const old=Number(localStorage.getItem('previousUnit'));
 if(unit!==null&&old)motor=unit>old;
 if(unit!==null)localStorage.setItem('previousUnit',unit);
 let battery=null;
 try{const b=await navigator.getBattery();battery=Math.round(b.level*100);}catch(e){}
 const id=localStorage.getItem('khetId');
-const light=voltage!==null;
+const light=ai?ai.light:voltage!==null;
 if(lastLight!==null&&lastLight!==light){
 db.ref('devices/'+id+'/history').push({message:light?'⚡ बिजली आ गई':'🔴 बिजली चली गई',time:new Date().toLocaleString('hi-IN')});
 }
 await db.ref('devices/'+id+'/latest').set({photo,voltage,unit,motor,battery,light,time:new Date().toLocaleString('hi-IN')});
-$('camStatus').textContent='🟢 भेज दी '+new Date().toLocaleTimeString('hi-IN')+' | Voltage: '+(voltage??'नहीं मिला');
+$('camStatus').textContent='🟢 भेज दी '+new Date().toLocaleTimeString('hi-IN')+' | '+(ai?'🤖 AI: '+(light?'Light ON':'Light OFF'):'AI नहीं चला, पुराना तरीका')+' | Voltage: '+(voltage??'नहीं मिला');
 }
 function addChat(msg,type){
 const d=document.createElement('div');d.className='chat-message '+(type||'bot');d.textContent=msg;
