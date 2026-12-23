@@ -67,7 +67,7 @@ label{font-weight:bold}
 <section id="aiPage" class="page">
 <div class="card"><h2>🤖 खेत से सवाल पूछें</h2>
 <div id="chatArea" class="chat-area"></div>
-<input id="chatInput" placeholder="जैसे: Light aaye to alarm laga de">
+<input id="chatInput" placeholder="जैसे: Hello beta, light hai kya">
 <button onclick="sendChat()">भेजें</button>
 <button class="dark" onclick="startVoiceInput()">🎤 बोलकर पूछें</button>
 </div></section>
@@ -98,13 +98,22 @@ label{font-weight:bold}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app-check.js";
 import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-ai.js";
 const firebaseConfig={apiKey:"AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",authDomain:"khetlight-pro.firebaseapp.com",databaseURL:"https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"khetlight-pro",storageBucket:"khetlight-pro.firebasestorage.app",messagingSenderId:"1050487455973",appId:"1:1050487455973:web:845ec9a94bb2bfdeac540c"};
 try{
 const app=initializeApp(firebaseConfig,"aiApp");
-const ai=getAI(app,{backend:new GoogleAIBackend()});
+initializeAppCheck(app,{
+provider:new ReCaptchaEnterpriseProvider("6Lcp2E4uAAAAACYFudq5Zm-bki425-M7Pq1d-sKU"),
+isTokenAutoRefreshEnabled:true
+});
+const ai=getAI(app,{backend:new GoogleAIBackend(),useLimitedUseAppCheckTokens:true});
 const model=getGenerativeModel(ai,{model:"gemini-4-hydrogen"});
 window.askAI=async function(photo,prompt){
+if(!photo){
+const result=await model.generateContent(prompt);
+return result.response.text();
+}
 const data=photo.substring(photo.indexOf(',')+1);
 const result=await model.generateContent([prompt,{inlineData:{data,mimeType:"image/jpeg"}}]);
 return result.response.text();
@@ -268,12 +277,13 @@ localStorage.setItem('alarmBattery','true');loadSettings();addChat('हो ग�
 await askGemini(q);
 }
 async function askGemini(q){
-if(!latestData){addChat('अभी खेत की जानकारी नहीं आई');return;}
-if(!latestData.photo||!window.askAI){
-addChat('बिजली: '+(latestData.light?'चालू':'बंद')+'\nVoltage: '+(latestData.voltage??'पता नहीं')+' V\nमोटर: '+(latestData.motor===true?'चालू':latestData.motor===false?'बंद':'पता नहीं')+'\nबैटरी: '+(latestData.battery??'पता नहीं')+'%');return;}
-addChat('फोटो देख रहा हूँ...');
+if(!window.askAI){
+addChat('AI तैयार नहीं हुआ: '+(window.aiError||'थोड़ा रुककर फिर पूछो'));return;}
+addChat('सोच रहा हूँ...');
 try{
-const txt=await window.askAI(latestData.photo,'ये खेत के ट्यूबवेल मीटर की फोटो है। हिंदी में आसान भाषा में बताओ: बिजली है या नहीं, voltage कितना दिख रहा है, मोटर चालू लग रहा है या बंद। सवाल: '+q);
+const status=latestData?('बिजली: '+(latestData.light?'चालू':'बंद')+', Voltage: '+(latestData.voltage??'पता नहीं')+' V, मोटर: '+(latestData.motor===true?'चालू':latestData.motor===false?'बंद':'पता नहीं')+', बैटरी: '+(latestData.battery??'पता नहीं')+'%'):'अभी खेत की जानकारी नहीं आई';
+const prompt='तुम खेत गार्ड ऐप के AI हो। किसान से हिंदी में आसान भाषा में बात करो। खेत की हालत: '+status+'। किसान का सवाल: '+q;
+const txt=await window.askAI(latestData?.photo||null,latestData?.photo?prompt+' फोटो भी देखकर बताओ बिजली, voltage और मोटर कैसा लग रहा है।':prompt);
 addChat(txt);
 }catch(e){addChat('AI से नहीं जुड़ पाया: '+e.message);}
 }
