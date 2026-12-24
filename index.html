@@ -105,7 +105,7 @@ button,input,select{font:inherit}button{cursor:pointer;border:0;color:#fff;font-
 <button class="btn orange" onclick="requestLatestPhoto()">📷 ताज़ा Photo मंगवाएँ</button>
 <p class="note" id="photoRequestText">Photo मंगवाने के बीच 30 सेकंड का अंतर रहेगा।</p></div>
 <div class="card homeOnly"><h3>आखिरी Photo</h3><img id="latestPhoto" class="photo hidden"><p class="note" id="photoEmpty">अभी कोई Photo नहीं मिली।</p></div>
-</section><section class="screen" id="cameraScreen">
+</section> <section class="screen" id="cameraScreen">
 <div class="hero"><div class="eyebrow">खेत वाले फोन का सेटअप</div><h2>दोनों मीटर ढाँचे में रखो</h2><p>बाएँ खाँचे में Motor वाला मीटर, दाएँ खाँचे में Light वाला मीटर। बाकी ऐप खुद समझेगा।</p></div>
 <div class="card"><h3>मीटर कैसा है?</h3>
 <div class="meterpick">
@@ -120,14 +120,14 @@ button,input,select{font:inherit}button{cursor:pointer;border:0;color:#fff;font-
 </div>
 <div class="guide-label" id="guideText">पहले Camera चालू करें</div></div>
 <button class="btn greenbtn" onclick="startCamera()">▶ Camera चालू करें</button>
-<button class="btn" id="autoSetupBtn" onclick="autoSetup()">✅ दोनों मीटर ढाँचे में हैं, Setup करो</button>
+<button class="btn" onclick="autoSetup()">✅ दोनों मीटर ढाँचे में हैं, Setup करो</button>
 <button class="btn secondary" onclick="stopCamera()">Camera बंद करें</button>
 <p class="note" id="cameraStatus">Camera अभी बंद है।</p>
 <p class="note" id="autoStatus"></p></div>
-<div class="card"><h3>🧪 Gallery से Testing</h3>
-<p class="note">दोनों मीटर वाली Photo डालो। बायाँ Motor वाला, दायाँ Light वाला माना जाएगा। ये Photo घर नहीं जाएगी।</p>
-<div class="field"><input type="file" id="galleryInput" accept="image/*" multiple onchange="testGallery(event)"></div>
-<div id="galleryResult"></div></div>
+<div class="card" id="autoTestCard"><h3>🧪 Auto Testing, सब खुद समझेगा</h3>
+<p class="note">कुछ choose मत करो, tap मत करो। बस 5 से 10 Photo एक साथ डाल दो, अलग angle, अलग रोशनी, अलग हालत की। ऐप हर Photo को खुद समझकर नीचे बताएगा।</p>
+<div class="field"><input type="file" id="autoTestInput" accept="image/*" multiple onchange="autoTest(event)"></div>
+<div id="autoTestResult"></div></div>
 <div class="card"><h3>Voltage की सीमा</h3>
 <div class="row"><div class="field"><label>कम से कम</label><input id="minVoltage" type="number" value="180"></div>
 <div class="field"><label>ज्यादा से ज्यादा</label><input id="maxVoltage" type="number" value="250"></div></div>
@@ -260,7 +260,7 @@ $('lastUpdate').textContent='आखिरी जानकारी: '+(d.timeTex
 $('heroStatus').textContent=d.light===true&&d.motor===false?'⚠️ Light है पर Motor बंद है':
 d.light===true?'खेत में Light चालू है':d.light===false?'खेत में Light बंद है':'खेत से जानकारी का इंतज़ार है';
 if(d.photo){$('latestPhoto').src=d.photo;$('latestPhoto').classList.remove('hidden');$('photoEmpty').classList.add('hidden')}
-checkAlarms(d)}function saveThresholds(){let a=Number($('minVoltage').value),b=Number($('maxVoltage').value);
+checkAlarms(d)} function saveThresholds(){let a=Number($('minVoltage').value),b=Number($('maxVoltage').value);
 let m=Number($('maxScale').value),amp=Number($('maxAmp').value);
 if(!a||!b||a>=b){toast('सीमा सही भरें');return}
 set('kg_minV',a);set('kg_maxV',b);if(m)set('kg_maxScale',m);if(amp)set('kg_maxAmp',amp);
@@ -291,6 +291,11 @@ let c=document.createElement('canvas');c.width=900;c.height=675;
 c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,900,675);return c}
 function brightnessOf(c){let x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data,sum=0,n=0;
 for(let i=0;i<d.length;i+=40){sum+=(d[i]+d[i+1]+d[i+2])/3;n++}return sum/n}
+function sharpnessOf(c){let x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data,sum=0,n=0;
+for(let y=2;y<c.height-2;y+=4)for(let px=2;px<c.width-2;px+=4){
+let i=(y*c.width+px)*4,j=(y*c.width+px+2)*4;
+sum+=Math.abs(d[i]-d[j]);n++}
+return n?sum/n:0}
 function setBoxes(good){$('boxMotor').classList.toggle('good',good);$('boxLight').classList.toggle('good',good);guideGood=good}
 function checkGuide(){let c=makeFrame();if(!c)return;
 let b=brightnessOf(c),t=$('guideText');
@@ -303,27 +308,29 @@ const BOX={motor:{cx:.25,cy:.43,rad:.17},light:{cx:.75,cy:.43,rad:.17}};
 function readNeedleAt(c,box,maxScale){
 let x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;
 let cx=box.cx*c.width,cy=box.cy*c.height,R=box.rad*c.width;
-let best=null,bestScore=-1;
+let scores=[];
 for(let deg=155;deg>=25;deg-=1){
 let a=deg*Math.PI/180,score=0,n=0;
 for(let r=R*.30;r<R*.95;r+=3){
 let px=Math.round(cx+Math.cos(a)*r),py=Math.round(cy-Math.sin(a)*r);
 if(px<0||py<0||px>=c.width||py>=c.height)continue;
 let i=(py*c.width+px)*4;score+=(255-(d[i]+d[i+1]+d[i+2])/3);n++}
-if(n)score/=n;
-if(score>bestScore){bestScore=score;best=deg}}
-if(best===null)return null;
-let ratio=Math.max(0,Math.min(1,(155-best)/130));
-return{value:Math.round(ratio*maxScale*10)/10,ratio}}
+scores.push({deg,score:n?score/n:0})}
+scores.sort((a,b)=>b.score-a.score);
+let best=scores[0];
+let far=scores.find(s=>Math.abs(s.deg-best.deg)>18)||scores[1];
+let conf=best.score>0?Math.max(0,Math.min(100,Math.round((best.score-far.score)/best.score*160))):0;
+let ratio=Math.max(0,Math.min(1,(155-best.deg)/130));
+return{value:Math.round(ratio*maxScale*10)/10,ratio,conf}}
 function readBoth(c){
 let v=readNeedleAt(c,BOX.light,Number(get('kg_maxScale','300')));
 let a=readNeedleAt(c,BOX.motor,Number(get('kg_maxAmp','30')));
-return{voltage:v?Math.round(v.value):null,amp:a?a.value:null}}
+return{voltage:Math.round(v.value),amp:a.value,vConf:v.conf,aConf:a.conf}}
 async function autoSetup(){
 let c=makeFrame();if(!c){toast('पहले Camera चालू करें');return}
 if(!guideGood){toast('पहले दोनों मीटर ढाँचे में लाओ');speak('पहले दोनों मीटर ढाँचे में लाओ');return}
 let r=readBoth(c);set('kg_auto','1');
-let msg='दोनों मीटर मिल गए। Light मीटर '+(r.voltage??'--')+' volt, Motor मीटर '+(r.amp??'--')+' ampere।';
+let msg='दोनों मीटर मिल गए। Light मीटर '+r.voltage+' volt, Motor मीटर '+r.amp+' ampere।';
 $('autoStatus').textContent='✅ '+msg+' अब हर 30 सेकंड में खुद जाँच होगी।';
 speak(msg);toast('Setup हो गया');await processFrame(true)}
 async function ocrRead(canvas){if(!window.Tesseract||ocrBusy)return null;ocrBusy=true;
@@ -331,35 +338,51 @@ try{let r=await Tesseract.recognize(canvas,'eng',{logger:()=>{}});
 let nums=((r.data.text||'').replace(/,/g,'').match(/\d+(?:\.\d+)?/g)||[]).map(Number);
 return{voltage:nums.find(n=>n>=80&&n<=300)??null}
 }catch(e){return null}finally{ocrBusy=false}}
-async function testGallery(e){
+async function autoTest(e){
 let files=[...e.target.files];if(!files.length)return;
-let box=$('galleryResult');box.innerHTML='<p class="note">जाँच हो रही है, रुको...</p>';
-let html='';
-for(let f of files){
-let url=URL.createObjectURL(f),img=new Image();
+let box=$('autoTestResult');
+box.innerHTML='<p class="note">जाँच हो रही है, रुको... कुल '+files.length+' Photo</p>';
+let html='',pass=0;
+for(let idx=0;idx<files.length;idx++){
+let f=files[idx],url=URL.createObjectURL(f),img=new Image();
 await new Promise(r=>{img.onload=r;img.onerror=r;img.src=url});
 let c=document.createElement('canvas');c.width=900;c.height=675;
 let s=Math.max(900/img.width,675/img.height);
 let w=img.width*s,h=img.height*s;
 c.getContext('2d').drawImage(img,(900-w)/2,(675-h)/2,w,h);
-let b=Math.round(brightnessOf(c)),voltage=null,amp=null,source='';
-if(b<35)source='🌙 अंधेरा है, मीटर नहीं दिखा';
-else if(get('kg_meter')==='analog'){let r=readBoth(c);voltage=r.voltage;amp=r.amp;source='दोनों सुई खुद पढ़ीं'}
-else{let r=await ocrRead(c);if(r)voltage=r.voltage;source=voltage!==null?'Digital से पढ़ा':'नंबर साफ नहीं पढ़े गए'}
-let minV=Number(get('kg_minV','180'));
-let light=voltage!==null?voltage>=minV:null;
-let motor=amp!==null?amp>=1:null;
-html+=`<div class="testbox"><img src="${url}">
-<p style="font-size:20px;margin:10px 0 4px"><b>${voltage!==null?voltage+' V':'-- V'}</b> ${light===null?'पता नहीं':light?'🟢 Light चालू':'🔴 Light बंद'}</p>
-<p style="font-size:18px;margin:4px 0"><b>${amp!==null?amp+' A':'-- A'}</b> ${motor===null?'पता नहीं':motor?'🟢 Motor चालू':'🔴 Motor बंद'}</p>
-<p class="note">${source} | रोशनी ${b}</p></div>`;
+let b=Math.round(brightnessOf(c)),sh=Math.round(sharpnessOf(c)*10)/10;
+let notes=[],voltage=null,amp=null,vConf=0,aConf=0;
+if(b<35)notes.push('🌙 अंधेरा है, मीटर नहीं दिखा');
+else if(b>235)notes.push('☀️ बहुत तेज़ रोशनी है');
+if(sh<4)notes.push('🌫️ Photo धुंधली है');
+if(img.height>img.width)notes.push('📱 Photo खड़ी है, मीटर कट सकते हैं');
+if(b>=35){
+let r=readBoth(c);voltage=r.voltage;amp=r.amp;vConf=r.vConf;aConf=r.aConf;
+if(vConf<25)notes.push('⚠️ Light मीटर की सुई पक्की नहीं मिली');
+if(aConf<25)notes.push('⚠️ Motor मीटर की सुई पक्की नहीं मिली');
 }
-box.innerHTML=html;toast('Testing पूरी हुई')}
+let sure=b>=35&&vConf>=25&&aConf>=25;
+if(sure)pass++;
+let minV=Number(get('kg_minV','180'));
+let light=sure?voltage>=minV:null;
+let motor=sure?amp>=1:null;
+html+=`<div class="testbox"><img src="${url}">
+<p style="font-size:19px;margin:10px 0 4px"><b>Photo ${idx+1}: ${sure?'✅ पक्का पढ़ा':'❓ पता नहीं, पक्का नहीं है'}</b></p>
+<p style="font-size:20px;margin:4px 0">⚡ <b>${voltage!==null?voltage+' V':'-- V'}</b> ${light===null?'':light?'🟢 Light चालू':'🔴 Light बंद'} <span class="muted">(पक्का ${vConf}%)</span></p>
+<p style="font-size:18px;margin:4px 0">⚙ <b>${amp!==null?amp+' A':'-- A'}</b> ${motor===null?'':motor?'🟢 Motor चालू':'🔴 Motor बंद'} <span class="muted">(पक्का ${aConf}%)</span></p>
+<p class="note">रोशनी ${b} | साफ़ Photo ${sh}${notes.length?'<br>'+notes.join('<br>'):''}</p></div>`;
+box.innerHTML=html+'<p class="note">जाँच चल रही है... '+(idx+1)+' / '+files.length+'</p>';
+}
+box.innerHTML=`<div class="testbox"><p style="font-size:21px;margin:4px 0"><b>कुल ${files.length} Photo में ${pass} पक्की पढ़ी गईं</b></p>
+<p class="note">${pass===files.length?'सब pass है।':pass>=files.length-2?'लगभग pass है, जो fail हुईं उनकी वजह नीचे लिखी है।':'अभी कमज़ोर है, नीचे वजह देखकर सुधारना पड़ेगा।'}</p></div>`+html;
+toast('Auto Testing पूरी हुई')}
 async function processFrame(sendPhoto){
 let c=makeFrame();if(!c)return;
 let b=brightnessOf(c),voltage=null,amp=null,source='';
 if(b<35)source='अंधेरा है, मीटर नहीं दिखा';
-else if(get('kg_meter')==='analog'){let r=readBoth(c);voltage=r.voltage;amp=r.amp;source='दोनों सुई से पढ़ा गया'}
+else if(get('kg_meter')==='analog'){let r=readBoth(c);
+if(r.vConf>=25&&r.aConf>=25){voltage=r.voltage;amp=r.amp;source='दोनों सुई से पढ़ा गया'}
+else source='सुई पक्की नहीं मिली, पता नहीं'}
 else{let r=await ocrRead(c);if(r)voltage=r.voltage;source=voltage!==null?'Digital मीटर से पढ़ा गया':'नंबर साफ नहीं पढ़े गए'}
 let light=voltage!==null?voltage>=Number(get('kg_minV','180')):null;
 let motor=amp!==null?amp>=1:null;
