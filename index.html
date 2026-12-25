@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -8,12 +7,14 @@
 <meta name="description" content="Khet Guard - खेत और ट्यूबवेल निगरानी">
 <title>Khet Guard</title>
 <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Khet%20Guard%22%2C%22short_name%22%3A%22KhetGuard%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%7D">
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode" defer></script>
+<script async src="https://docs.opencv.org/4.8.0/opencv.js"></script>
 
 <style>
 :root{
@@ -127,7 +128,6 @@ backdrop-filter:blur(20px);box-shadow:0 12px 35px #0008
 .alarmbox .field{margin:9px 0}
 .history{padding:12px 0;border-bottom:1px solid #ffffff14;font-size:13px;line-height:1.5}
 .history:last-child{border:0}
-.history b{color:#fff}
 .toast{
 position:fixed;z-index:50;left:50%;bottom:95px;transform:translate(-50%,20px);
 opacity:0;pointer-events:none;background:#f3edff;color:#1a123b;padding:12px 17px;
@@ -295,7 +295,6 @@ animation:welcomeOut .5s ease 2.2s forwards
 <div class="card">
 <h3>Analog Meter Calibration</h3>
 <p class="note">हर अलग मीटर की Scale अलग हो सकती है। पहली बार उसके डायल का केंद्र, शुरुआती और आखिरी कोण तथा Scale के नंबर जाँचकर सुरक्षित करें। उसके बाद फोटो में सुई की स्थिति पढ़ने की कोशिश होगी।</p>
-
 <div class="field">
 <label>किस मीटर की Calibration?</label>
 <select id="calType" onchange="loadCalibration()">
@@ -308,7 +307,6 @@ animation:welcomeOut .5s ease 2.2s forwards
 <input id="calPhoto" type="file" accept="image/*" onchange="loadCalibrationImage(event)">
 </div>
 <canvas id="calCanvas" class="cal-preview"></canvas>
-
 <div class="row">
 <div class="field"><label>Scale का न्यूनतम नंबर</label><input id="calMin" type="number" value="0" step="any"></div>
 <div class="field"><label>Scale का अधिकतम नंबर</label><input id="calMax" type="number" value="300" step="any"></div>
@@ -411,6 +409,7 @@ animation:welcomeOut .5s ease 2.2s forwards
 <button class="btn" onclick="stopAlarm()">Alarm बंद करो</button>
 </div>
 </div>
+
 <script>
 const firebaseConfig={
 apiKey:"AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",
@@ -430,6 +429,7 @@ let historyCache=[],ocrBusy=false,lastUnit=null;
 let calibrationImage=null,calibrationContext=null;
 let calibrationCanvas=null,lastNeedleReading=null;
 let offlineTimer=null,qrScanner=null;
+let cvReadyPromise=null;
 const alarmStable={};
 
 const $=id=>document.getElementById(id);
@@ -618,9 +618,11 @@ let c=document.createElement('canvas');
 let scale=Math.min(900/v.videoWidth,1);
 c.width=Math.round(v.videoWidth*scale);
 c.height=Math.round(v.videoHeight*scale);
-c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+c.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,c.width,c.height);
 return c;
 }
+
+/* OCR ENGINE */
 
 async function ocrRead(canvas){
 if(!window.Tesseract||ocrBusy)return null;
@@ -628,16 +630,383 @@ ocrBusy=true;
 try{
 let r=await Tesseract.recognize(canvas,'eng',{logger:()=>{}});
 let txt=(r.data.text||'').replace(/,/g,'');
-let nums=(txt.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+let nums=(txt.match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(Number.isFinite);
 return {numbers:nums,text:txt};
 }catch(e){
+console.warn('OCR error',e);
 return null;
 }finally{
 ocrBusy=false;
 }
 }
 
-/* ANALOG METER CALIBRATION */
+/* OPENCV READY CHECK */
+
+function waitForOpenCV(timeout=7000){
+if(window.cv&&window.cv.Mat)return Promise.resolve(true);
+
+if(cvReadyPromise)return cvReadyPromise;
+
+cvReadyPromise=new Promise(resolve=>{
+let done=false;
+let finish=value=>{
+if(done)return;
+done=true;
+resolve(value);
+};
+
+let timer=setTimeout(()=>finish(false),timeout);
+
+let check=()=>{
+if(window.cv&&window.cv.Mat){
+clearTimeout(timer);
+finish(true);
+}else{
+setTimeout(check,150);
+}
+};
+
+check();
+});
+
+return cvReadyPromise;
+}
+
+/* AUTOMATIC METER BOX DETECTION */
+
+function canvasCrop(source,x,y,w,h){
+let c=document.createElement('canvas');
+c.width=Math.max(1,Math.round(w));
+c.height=Math.max(1,Math.round(h));
+c.getContext('2d',{willReadFrequently:true}).drawImage(
+source,x,y,w,h,0,0,c.width,c.height
+);
+return c;
+}
+
+async function autoDetectMeterBoxes(canvas){
+const W=canvas.width,H=canvas.height;
+let boxes=[];
+
+try{
+const ready=await waitForOpenCV(7000);
+
+if(ready){
+let src=cv.imread(canvas);
+let gray=new cv.Mat();
+let blur=new cv.Mat();
+let binary=new cv.Mat();
+let contours=new cv.MatVector();
+let hierarchy=new cv.Mat();
+
+try{
+cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);
+cv.threshold(blur,binary,155,255,cv.THRESH_BINARY);
+
+let kernel=cv.getStructuringElement(
+cv.MORPH_RECT,new cv.Size(5,5)
+);
+
+cv.morphologyEx(binary,binary,cv.MORPH_CLOSE,kernel);
+cv.findContours(
+binary,contours,hierarchy,
+cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE
+);
+
+for(let i=0;i<contours.size();i++){
+let cnt=contours.get(i);
+let rect=cv.boundingRect(cnt);
+let area=rect.width*rect.height;
+let ratio=rect.width/rect.height;
+
+if(area<W*H*.012)continue;
+if(ratio<.62||ratio>1.48)continue;
+if(rect.width<W*.09||rect.height<H*.09)continue;
+
+let contourArea=cv.contourArea(cnt);
+if(contourArea<area*.35)continue;
+
+let x=Math.max(0,rect.x);
+let y=Math.max(0,rect.y);
+let w=Math.min(W-x,rect.width);
+let h=Math.min(H-y,rect.height);
+
+boxes.push({x,y,w,h,area});
+}
+
+kernel.delete();
+
+}catch(e){
+console.warn('OpenCV contour error',e);
+}finally{
+src.delete();
+gray.delete();
+blur.delete();
+binary.delete();
+contours.delete();
+hierarchy.delete();
+}
+}
+}catch(e){
+console.warn('OpenCV unavailable, using split fallback',e);
+}
+
+boxes.sort((a,b)=>b.area-a.area);
+
+// Remove overlapping duplicate boxes.
+let selected=[];
+for(const box of boxes){
+let overlap=selected.some(b=>{
+let ix=Math.max(0,Math.min(box.x+box.w,b.x+b.w)-Math.max(box.x,b.x));
+let iy=Math.max(0,Math.min(box.y+box.h,b.y+b.h)-Math.max(box.y,b.y));
+return ix*iy>Math.min(box.area,b.area)*.45;
+});
+if(!overlap)selected.push(box);
+if(selected.length===2)break;
+}
+
+if(selected.length===2){
+selected.sort((a,b)=>
+W>=H?a.x-b.x:a.y-b.y
+);
+return selected.map(b=>canvasCrop(canvas,b.x,b.y,b.w,b.h));
+}
+
+// Backup: split into two equal halves.
+if(W>=H){
+return [
+canvasCrop(canvas,0,0,W/2,H),
+canvasCrop(canvas,W/2,0,W/2,H)
+];
+}
+
+return [
+canvasCrop(canvas,0,0,W,H/2),
+canvasCrop(canvas,0,H/2,W,H/2)
+];
+ }/* AUTOMATIC NEEDLE DETECTION */
+
+function normalizeAngle(a){
+return (a%360+360)%360;
+}
+
+function angleDistance(a,b){
+return Math.abs(((a-b+540)%360)-180);
+}
+
+function scoreNeedleAtPivot(canvas,pivot){
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
+const w=canvas.width,h=canvas.height;
+const im=ctx.getImageData(0,0,w,h);
+const data=im.data;
+
+const cx=w*pivot.cx/100;
+const cy=h*pivot.cy/100;
+
+const maxR=Math.min(w,h)*.46;
+const minR=maxR*.20;
+
+let scores=[];
+
+for(let angle=0;angle<360;angle++){
+let score=0,count=0;
+let rad=angle*Math.PI/180;
+
+for(let r=minR;r<maxR;r+=1.5){
+let x=Math.round(cx+Math.cos(rad)*r);
+let y=Math.round(cy+Math.sin(rad)*r);
+
+if(x<1||y<1||x>=w-1||y>=h-1)continue;
+
+let i=(y*w+x)*4;
+let R=data[i],G=data[i+1],B=data[i+2];
+let brightness=(R+G+B)/3;
+let redness=R-(G+B)/2;
+
+let blackScore=brightness<110?(110-brightness):0;
+let redScore=redness>45?Math.min(160,redness-45):0;
+
+score+=blackScore+redScore;
+count++;
+}
+
+scores.push({
+angle,
+score:count?score/count:0
+});
+}
+
+let low=normalizeAngle(pivot.start);
+let span=normalizeAngle(pivot.end-pivot.start);
+
+let valid=scores.filter(s=>
+normalizeAngle(s.angle-low)<=span
+);
+
+if(!valid.length)return null;
+
+valid.sort((a,b)=>b.score-a.score);
+
+let best=valid[0];
+
+if(!best||best.score<5)return null;
+
+let nearby=valid.filter(s=>
+angleDistance(s.angle,best.angle)<=3
+);
+
+let total=0,weight=0;
+
+nearby.forEach(s=>{
+let wt=Math.max(.01,s.score);
+total+=s.angle*wt;
+weight+=wt;
+});
+
+return {
+angle:weight?normalizeAngle(total/weight):best.angle,
+confidence:best.score,
+start:pivot.start,
+end:pivot.end,
+cx:pivot.cx,
+cy:pivot.cy
+};
+}
+
+function findNeedleAngle(canvas,cfg=null){
+const pivots=cfg?[
+{
+cx:Number(cfg.cx),
+cy:Number(cfg.cy),
+start:Number(cfg.start),
+end:Number(cfg.end)
+}
+]:[
+{cx:82,cy:82,start:185,end:265},
+{cx:50,cy:78,start:220,end:320}
+];
+
+let results=[];
+
+for(const pivot of pivots){
+if(!Object.values(pivot).every(Number.isFinite))continue;
+let r=scoreNeedleAtPivot(canvas,pivot);
+if(r&&r.confidence>=5)results.push(r);
+}
+
+if(!results.length)return null;
+
+results.sort((a,b)=>b.confidence-a.confidence);
+
+return results[0];
+}
+
+function angleToValue(angle,cfg){
+let span=normalizeAngle(cfg.end-cfg.start);
+let travelled=normalizeAngle(angle-cfg.start);
+
+if(span===0||travelled>span)return null;
+
+let ratio=travelled/span;
+
+if(ratio<0||ratio>1)return null;
+
+return cfg.min+ratio*(cfg.max-cfg.min);
+}
+
+/* AUTOMATIC SINGLE METER READING */
+
+async function autoReadSingleMeter(meterCanvas){
+const ocr=await ocrRead(meterCanvas);
+
+if(!ocr||!ocr.text)return null;
+
+const text=ocr.text.toUpperCase().replace(/\s+/g,' ');
+
+let type=null;
+
+// Identify by letters, not by position.
+if(/\bV(?:OLT(?:AGE)?)?\b/.test(text)){
+type='voltage';
+}else if(/\bA(?:MP(?:ERE)?)?\b/.test(text)){
+type='ampere';
+}else{
+return null;
+}
+
+let validNumbers=ocr.numbers.filter(n=>
+Number.isFinite(n)&&n>=0&&n<=2000
+);
+
+let maxScale=validNumbers.length
+?Math.max(...validNumbers)
+:(type==='voltage'?300:30);
+
+// Avoid using an OCR decimal as a scale.
+if(maxScale<=0){
+maxScale=type==='voltage'?300:30;
+}
+
+const result=findNeedleAngle(meterCanvas);
+
+if(!result||result.confidence<5)return null;
+
+const cfg={
+min:0,
+max:maxScale,
+start:result.start,
+end:result.end
+};
+
+const value=angleToValue(result.angle,cfg);
+
+if(value===null||!Number.isFinite(value))return null;
+
+return {
+type,
+value,
+maxScale,
+angle:result.angle,
+confidence:result.confidence,
+text:ocr.text
+};
+}
+
+/* AUTOMATIC TWO-METER READING */
+
+async function readMetersAutomatically(canvas){
+let output={
+voltage:null,
+ampere:null,
+details:[],
+meterCount:0
+};
+
+const crops=await autoDetectMeterBoxes(canvas);
+
+for(const crop of crops){
+const result=await autoReadSingleMeter(crop);
+
+if(!result)continue;
+
+output.meterCount++;
+
+if(result.type==='voltage'&&output.voltage===null){
+output.voltage=result.value;
+output.details.push(result);
+}
+
+if(result.type==='ampere'&&output.ampere===null){
+output.ampere=result.value;
+output.details.push(result);
+}
+}
+
+return output;
+}
+
+/* MANUAL CALIBRATION, STILL SUPPORTED */
 
 function calibrationKey(type){
 return 'kg_cal_'+get('kg_id')+'_'+type;
@@ -646,13 +1015,16 @@ return 'kg_cal_'+get('kg_id')+'_'+type;
 function getCalibration(type){
 try{
 return JSON.parse(get(calibrationKey(type),'null'));
-}catch(e){return null;}
+}catch(e){
+return null;
+}
 }
 
 function loadCalibration(){
 let type=$('calType').value;
 let c=getCalibration(type);
 if(!c)return;
+
 $('calMin').value=c.min;
 $('calMax').value=c.max;
 $('calStart').value=c.start;
@@ -665,144 +1037,171 @@ $('calStatus').textContent='पहले से सुरक्षित Calibra
 function loadCalibrationImage(e){
 let f=e.target.files?.[0];
 if(!f)return;
+
 let url=URL.createObjectURL(f);
 let img=new Image();
+
 img.onload=()=>{
 calibrationImage=img;
 calibrationCanvas=$('calCanvas');
+
 let scale=Math.min(1200/img.width,1);
+
 calibrationCanvas.width=Math.round(img.width*scale);
 calibrationCanvas.height=Math.round(img.height*scale);
-calibrationContext=calibrationCanvas.getContext('2d',{willReadFrequently:true});
-calibrationContext.drawImage(img,0,0,calibrationCanvas.width,calibrationCanvas.height);
-$('calStatus').textContent='Photo लोड हुई। सही मीटर का डायल चुनकर Calibration करें।';
+
+calibrationContext=calibrationCanvas.getContext(
+'2d',{willReadFrequently:true}
+);
+
+calibrationContext.drawImage(
+img,0,0,calibrationCanvas.width,calibrationCanvas.height
+);
+
+$('calStatus').textContent='Photo लोड हुई। Manual या Automatic Reading जाँचें।';
 URL.revokeObjectURL(url);
 };
-img.onerror=()=>toast('Photo नहीं खुली');
+
+img.onerror=()=>{
+URL.revokeObjectURL(url);
+toast('Photo नहीं खुली');
+};
+
 img.src=url;
 }
 
 function suggestScale(){
-if(!calibrationCanvas){toast('पहले Photo चुनें');return;}
+if(!calibrationCanvas){
+toast('पहले Photo चुनें');
+return;
+}
+
 toast('OCR चल रहा है...');
+
 ocrRead(calibrationCanvas).then(r=>{
 if(!r||!r.numbers.length){
-$('calStatus').textContent='Scale के नंबर साफ नहीं पढ़े गए। न्यूनतम और अधिकतम नंबर खुद जाँचें।';
+$('calStatus').textContent='Scale के नंबर साफ नहीं पढ़े गए।';
 return;
 }
-let nums=[...new Set(r.numbers.filter(n=>n>=0&&n<=2000))].sort((a,b)=>a-b);
+
+let nums=[...new Set(r.numbers.filter(n=>n>=0&&n<=2000))]
+.sort((a,b)=>a-b);
+
 if(nums.length<2){
-$('calStatus').textContent='दो सही Scale नंबर नहीं मिले। नंबर खुद भरें।';
+$('calStatus').textContent='दो सही Scale नंबर नहीं मिले।';
 return;
 }
+
 $('calMin').value=nums[0];
 $('calMax').value=nums[nums.length-1];
-$('calStatus').textContent='OCR सुझाव: '+nums.join(', ')+'. सही शुरुआती और आखिरी Scale नंबर जाँचकर सुरक्षित करें।';
+
+$('calStatus').textContent=
+'OCR सुझाव: '+nums.join(', ')+'. वास्तविक Scale से मिलान करें।';
 });
 }
 
 function saveCalibration(){
 let type=$('calType').value;
-let min=Number($('calMin').value),max=Number($('calMax').value);
-let start=Number($('calStart').value),end=Number($('calEnd').value);
-let cx=Number($('calX').value),cy=Number($('calY').value);
-if(![min,max,start,end,cx,cy].every(Number.isFinite)||max<=min||start===end||cx<0||cx>100||cy<0||cy>100){
+let min=Number($('calMin').value);
+let max=Number($('calMax').value);
+let start=Number($('calStart').value);
+let end=Number($('calEnd').value);
+let cx=Number($('calX').value);
+let cy=Number($('calY').value);
+
+if(![min,max,start,end,cx,cy].every(Number.isFinite)||
+max<=min||start===end||cx<0||cx>100||cy<0||cy>100){
 toast('Calibration के सभी नंबर सही भरें');
 return;
 }
+
 let cfg={type,min,max,start,end,cx,cy,updated:Date.now()};
+
 set(calibrationKey(type),JSON.stringify(cfg));
-$('calStatus').textContent='Calibration सुरक्षित हुई। अब Photo पर सुई जाँच सकते हैं।';
+
+$('calStatus').textContent='Calibration सुरक्षित हुई।';
 toast('Calibration सुरक्षित हुई');
 }
 
-function normalizeAngle(a){
-return (a%360+360)%360;
-}
-
-function angleDistance(a,b){
-return Math.abs(((a-b+540)%360)-180);
-}
-
-function findNeedleAngle(canvas,cfg){
-let ctx=canvas.getContext('2d',{willReadFrequently:true});
-let w=canvas.width,h=canvas.height;
-let im=ctx.getImageData(0,0,w,h),data=im.data;
-let cx=w*cfg.cx/100,cy=h*cfg.cy/100;
-let maxR=Math.min(w,h)*.43,minR=maxR*.22;
-let scores=[];
-for(let angle=0;angle<360;angle++){
-let score=0,count=0,rad=angle*Math.PI/180;
-for(let r=minR;r<maxR;r+=2){
-let x=Math.round(cx+Math.cos(rad)*r);
-let y=Math.round(cy+Math.sin(rad)*r);
-if(x<1||y<1||x>=w-1||y>=h-1)continue;
-let i=(y*w+x)*4;
-let brightness=(data[i]+data[i+1]+data[i+2])/3;
-if(brightness<105)score+=(105-brightness);
-count++;
-}
-scores.push({angle,score:count?score/count:0});
-}
-let low=normalizeAngle(cfg.start);
-let span=normalizeAngle(cfg.end-cfg.start);
-let valid=scores.filter(s=>normalizeAngle(s.angle-low)<=span);
-if(!valid.length)return null;
-valid.sort((a,b)=>b.score-a.score);
-let best=valid[0];
-if(!best||best.score<5)return null;
-let nearby=valid.filter(s=>angleDistance(s.angle,best.angle)<=3);
-let total=0,weight=0;
-nearby.forEach(s=>{
-let wt=Math.max(.01,s.score);
-total+=s.angle*wt;weight+=wt;
-});
-return {angle:weight?total/weight:best.angle,confidence:best.score};
-}
-
-function angleToValue(angle,cfg){
-let span=normalizeAngle(cfg.end-cfg.start);
-let travelled=normalizeAngle(angle-cfg.start);
-if(travelled>span)return null;
-let ratio=travelled/span;
-if(ratio<0||ratio>1)return null;
-return cfg.min+ratio*(cfg.max-cfg.min);
-}
+/* CALIBRATION PHOTO ANALYSIS */
 
 async function analyzeCalibrationImage(){
-if(!calibrationCanvas){toast('पहले मीटर की Photo चुनें');return;}
-let cfg=getCalibration($('calType').value);
-if(!cfg){toast('पहले Calibration सुरक्षित करें');return;}
-let result=findNeedleAngle(calibrationCanvas,cfg);
-if(!result){
-$('calResult').textContent='Unknown';
-$('calStatus').textContent='सुई स्पष्ट नहीं मिली। केंद्र और कोण जाँचें।';
+if(!calibrationCanvas){
+toast('पहले मीटर की Photo चुनें');
 return;
 }
-let value=angleToValue(result.angle,cfg);
+
+const type=$('calType').value;
+const cfg=getCalibration(type);
+
+let value=null;
+let result=null;
+let source='';
+
+if(cfg){
+result=findNeedleAngle(calibrationCanvas,cfg);
+
+if(result){
+value=angleToValue(result.angle,cfg);
+if(value!==null)source='Manual Calibration';
+}
+}
+
+if(value===null){
+$('calStatus').textContent='Automatic Meter Detection चल रहा है...';
+
+const automatic=await readMetersAutomatically(calibrationCanvas);
+value=automatic[type];
+
+if(value!==null){
+result=automatic.details.find(x=>x.type===type);
+source='Automatic Detection';
+}
+}
+
 if(value===null||!Number.isFinite(value)){
 $('calResult').textContent='Unknown';
-$('calStatus').textContent='सुई निर्धारित Scale के बाहर है।';
+$('calStatus').textContent='मीटर या सुई स्पष्ट नहीं मिली। Photo और मीटर लेबल जाँचें।';
 return;
 }
-lastNeedleReading={type:cfg.type,value,angle:result.angle,confidence:result.confidence,ts:Date.now()};
-$('calResult').textContent=value.toFixed(1)+(cfg.type==='voltage'?' V':' A');
-$('calStatus').textContent='सुई का कोण '+result.angle.toFixed(1)+'° | Confidence '+result.confidence.toFixed(1)+'. वास्तविक मीटर से मिलान करें।';
+
+lastNeedleReading={
+type,
+value,
+angle:result?.angle??null,
+confidence:result?.confidence??null,
+ts:Date.now()
+};
+
+$('calResult').textContent=
+value.toFixed(1)+(type==='voltage'?' V':' A');
+
+$('calStatus').textContent=
+source+' | Confidence: '+
+(result?.confidence?.toFixed(1)??'--')+
+' | वास्तविक मीटर से मिलान करें।';
+
 toast('Photo analysis पूरा हुआ');
- }
- 
+}
+
 /* CAMERA READING AND FIREBASE */
 
 async function processFrame(sendPhoto){
+if(ocrBusy)return;
+
 let c=makeFrame();
 if(!c)return;
 
 let voltage=null,ampere=null,unit=null;
 let readingSource='मीटर की Reading उपलब्ध नहीं';
 
-if(get('kg_meter')==='analog'||get('kg_meter')==='both'){
-let vcfg=getCalibration('voltage');
-let acfg=getCalibration('ampere');
+const meterMode=get('kg_meter','digital');
+
+if(meterMode==='analog'||meterMode==='both'){
+
+// Manual Calibration first.
+const vcfg=getCalibration('voltage');
+const acfg=getCalibration('ampere');
 
 if(vcfg){
 let r=findNeedleAngle(c,vcfg);
@@ -811,6 +1210,7 @@ let n=angleToValue(r.angle,vcfg);
 if(n!==null)voltage=n;
 }
 }
+
 if(acfg){
 let r=findNeedleAngle(c,acfg);
 if(r){
@@ -818,27 +1218,51 @@ let n=angleToValue(r.angle,acfg);
 if(n!==null)ampere=n;
 }
 }
-if(voltage!==null||ampere!==null){
-readingSource='Analog calibrated image reading; visual verification आवश्यक';
+
+// Automatic fallback for missing readings.
+if(voltage===null||ampere===null){
+const automatic=await readMetersAutomatically(c);
+
+if(voltage===null&&automatic.voltage!==null){
+voltage=automatic.voltage;
+}
+
+if(ampere===null&&automatic.ampere!==null){
+ampere=automatic.ampere;
+}
+
+if(automatic.meterCount){
+readingSource='Automatic Meter Detection';
 }
 }
 
-if(get('kg_meter')==='digital'){
-let ocr=await ocrRead(c);
+if(voltage!==null||ampere!==null){
+readingSource='Analog: '+readingSource;
+}
+}
+
+if(meterMode==='digital'){
+const ocr=await ocrRead(c);
+
 if(ocr&&ocr.text){
-readingSource='Digital OCR text: '+ocr.text.slice(0,100);
+readingSource='Digital OCR: '+ocr.text.slice(0,100);
 }
 }
 
 let battery=null;
+
 try{
 let b=await navigator.getBattery();
 battery=Math.round(b.level*100);
 }catch(e){}
 
-let data={
-voltage,ampere,unit,
-light:null,motor:null,battery,
+const data={
+voltage,
+ampere,
+unit,
+light:voltage!==null?(voltage>40):null,
+motor:ampere!==null?(ampere>1.5):null,
+battery,
 readingSource,
 time:Date.now(),
 timeText:new Date().toLocaleString('hi-IN'),
@@ -851,13 +1275,17 @@ lastSentPhoto=Date.now();
 }
 
 await publishData(data);
-$('cameraStatus').textContent='आखिरी जाँच: '+new Date().toLocaleTimeString('hi-IN')+
+
+$('cameraStatus').textContent=
+'आखिरी जाँच: '+new Date().toLocaleTimeString('hi-IN')+
 ' | '+readingSource+(data.photo?' | Photo भेजी':'');
 }
+/* FIREBASE DATA PUBLISHING */
 
 async function publishData(data){
 let id=get('kg_id');
 if(!db)return;
+
 try{
 await db.ref('devices/'+id+'/latest').update(data);
 await db.ref('devices/'+id+'/heartbeat').set(Date.now());
@@ -881,9 +1309,12 @@ queueOffline(data);
 
 function startHeartbeat(){
 if(get('kg_role')!=='field')return;
+
 clearInterval(heartbeatTimer);
+
 heartbeatTimer=setInterval(async()=>{
 if(!navigator.onLine||!db)return;
+
 try{
 await db.ref('devices/'+get('kg_id')+'/heartbeat').set(Date.now());
 }catch(e){}
@@ -893,18 +1324,29 @@ await db.ref('devices/'+get('kg_id')+'/heartbeat').set(Date.now());
 function listenPhotoRequest(){
 db.ref('devices/'+get('kg_id')+'/requests/photo').on('value',s=>{
 let v=s.val();
+
 if(!v||!v.ts||v.ts<=lastPhotoRequest)return;
+
 lastPhotoRequest=v.ts;
+
 if(Date.now()-lastSentPhoto<30000){
-db.ref('devices/'+get('kg_id')+'/requests/photoResult').set({status:'wait',time:Date.now()});
+db.ref('devices/'+get('kg_id')+'/requests/photoResult')
+.set({status:'wait',time:Date.now()});
 return;
 }
+
 if(stream){
 processFrame(true).then(()=>{
-db.ref('devices/'+get('kg_id')+'/requests/photoResult').set({status:'sent',time:Date.now()});
+db.ref('devices/'+get('kg_id')+'/requests/photoResult')
+.set({status:'sent',time:Date.now()});
+}).catch(e=>{
+console.error(e);
+db.ref('devices/'+get('kg_id')+'/requests/photoResult')
+.set({status:'error',time:Date.now()});
 });
 }else{
-db.ref('devices/'+get('kg_id')+'/requests/photoResult').set({status:'camera_off',time:Date.now()});
+db.ref('devices/'+get('kg_id')+'/requests/photoResult')
+.set({status:'camera_off',time:Date.now()});
 }
 });
 }
@@ -914,12 +1356,16 @@ if(get('kg_role')!=='home'){
 toast('यह बटन घर वाले फोन पर इस्तेमाल करें');
 return;
 }
+
 let now=Date.now();
+
 if(now-lastPhotoRequest<30000){
 toast('अगली Photo के लिए थोड़ा इंतज़ार करें');
 return;
 }
+
 lastPhotoRequest=now;
+
 try{
 await db.ref('devices/'+get('kg_id')+'/requests/photo').set({ts:now});
 $('photoRequestText').textContent='खेत वाले फोन को Photo का अनुरोध भेज दिया है।';
@@ -931,58 +1377,123 @@ toast('अनुरोध नहीं भेजा जा सका');
 
 function queueOffline(d){
 let q=JSON.parse(get('kg_queue','[]'));
+
 q.push(d);
+
 if(q.length>100)q=q.slice(-100);
+
 set('kg_queue',JSON.stringify(q));
 }
 
 window.addEventListener('online',async()=>{
 let q=JSON.parse(get('kg_queue','[]'));
+
 if(q.length&&db){
 for(let d of q){
 try{
 await db.ref('devices/'+get('kg_id')+'/latest').update(d);
-}catch(e){return;}
+}catch(e){
+return;
 }
+}
+
 set('kg_queue','[]');
 toast('रुकी हुई जानकारी भेज दी गई');
 }
 });
 
+/* GALLERY PHOTO AUTOMATIC TEST */
+
 async function testGalleryPhoto(e){
 let f=e.target.files?.[0];
 if(!f)return;
+
 let url=URL.createObjectURL(f);
 let img=new Image();
+
 img.onload=async()=>{
+try{
 let c=document.createElement('canvas');
 let scale=Math.min(900/img.width,1);
+
 c.width=Math.round(img.width*scale);
 c.height=Math.round(img.height*scale);
-c.getContext('2d').drawImage(img,0,0,c.width,c.height);
 
-if(get('kg_meter')==='analog'||get('kg_meter')==='both'){
-let vcfg=getCalibration('voltage');
-let acfg=getCalibration('ampere');
+c.getContext('2d',{willReadFrequently:true})
+.drawImage(img,0,0,c.width,c.height);
+
+const mode=get('kg_meter','digital');
+
+if(mode==='analog'||mode==='both'){
+
 let readings=[];
-if(vcfg){
-let r=findNeedleAngle(c,vcfg);
-let n=r?angleToValue(r.angle,vcfg):null;
-if(n!==null)readings.push('Voltage: '+n.toFixed(1)+' V');
+let voltage=null,ampere=null;
+
+// Manual Calibration first.
+for(const type of ['voltage','ampere']){
+const cfg=getCalibration(type);
+
+if(!cfg)continue;
+
+const r=findNeedleAngle(c,cfg);
+
+if(!r)continue;
+
+const value=angleToValue(r.angle,cfg);
+
+if(value===null)continue;
+
+if(type==='voltage')voltage=value;
+if(type==='ampere')ampere=value;
 }
-if(acfg){
-let r=findNeedleAngle(c,acfg);
-let n=r?angleToValue(r.angle,acfg):null;
-if(n!==null)readings.push('Ampere: '+n.toFixed(1)+' A');
+
+// Automatic fallback.
+if(voltage===null||ampere===null){
+const automatic=await readMetersAutomatically(c);
+
+if(voltage===null&&automatic.voltage!==null){
+voltage=automatic.voltage;
 }
-$('cameraStatus').textContent=readings.length?readings.join(' | '):'Analog reading नहीं मिली। Calibration जाँचें।';
+
+if(ampere===null&&automatic.ampere!==null){
+ampere=automatic.ampere;
+}
+}
+
+if(voltage!==null){
+readings.push('Voltage: '+voltage.toFixed(1)+' V');
+}
+
+if(ampere!==null){
+readings.push('Ampere: '+ampere.toFixed(1)+' A');
+}
+
+$('cameraStatus').textContent=
+readings.length
+?readings.join(' | ')
+:'Automatic Analog Reading नहीं मिली। Photo और मीटर लेबल जाँचें।';
+
 }else{
-let r=await ocrRead(c);
-$('cameraStatus').textContent='Gallery OCR: '+(r?.text||'नंबर साफ नहीं पढ़े गए');
+
+const r=await ocrRead(c);
+
+$('cameraStatus').textContent=
+'Gallery OCR: '+(r?.text||'नंबर साफ नहीं पढ़े गए');
 }
+
+}catch(err){
+console.error(err);
+$('cameraStatus').textContent='Photo Analysis में समस्या: '+err.message;
+}finally{
 URL.revokeObjectURL(url);
+}
 };
-img.onerror=()=>toast('Photo नहीं खुली');
+
+img.onerror=()=>{
+URL.revokeObjectURL(url);
+toast('Photo नहीं खुली');
+};
+
 img.src=url;
 }
 
@@ -990,13 +1501,18 @@ img.src=url;
 
 function alarmConfig(key){
 return JSON.parse(get('kg_alarm_'+key,JSON.stringify({
-on:false,tone:'1',duration:'10',vibrate:true,repeat:false
+on:false,
+tone:'1',
+duration:'10',
+vibrate:true,
+repeat:false
 })));
 }
 
 function renderAlarms(){
 $('alarmList').innerHTML=alarmDefs.map(([k,n,ic])=>{
 let c=alarmConfig(k);
+
 return `<div class="alarmbox">
 <div class="switchrow">
 <h4>${ic} ${n}</h4>
@@ -1033,6 +1549,7 @@ b.classList.toggle('on');
 function saveAlarmSettings(){
 alarmDefs.forEach(([k])=>{
 let el=document.querySelector(`[data-alarm="${k}"]`);
+
 set('kg_alarm_'+k,JSON.stringify({
 on:el.classList.contains('on'),
 tone:$('tone_'+k).value,
@@ -1041,6 +1558,7 @@ vibrate:$('vib_'+k).classList.contains('on'),
 repeat:$('rep_'+k).classList.contains('on')
 }));
 });
+
 toast('Alarm सेटिंग सुरक्षित हुई');
 }
 
@@ -1049,9 +1567,15 @@ if(value===null||value===undefined){
 delete alarmStable[key];
 return null;
 }
+
 let x=alarmStable[key];
-if(!x||x.value!==value)x=alarmStable[key]={value,count:1};
-else x.count++;
+
+if(!x||x.value!==value){
+x=alarmStable[key]={value,count:1};
+}else{
+x.count++;
+}
+
 return x.count>=needed?value:null;
 }
 
@@ -1060,63 +1584,113 @@ if(get('kg_role')!=='home')return;
 
 let l=stableValue('light',d.light);
 let m=stableValue('motor',d.motor);
-let low=stableValue('voltageLow',d.voltage!=null?d.voltage<Number(get('kg_minV','180')):null);
-let high=stableValue('voltageHigh',d.voltage!=null?d.voltage>Number(get('kg_maxV','250')):null);
-let bat=stableValue('batteryLow',d.battery!=null?d.battery<20:null);
+
+let low=stableValue(
+'voltageLow',
+d.voltage!=null?d.voltage<Number(get('kg_minV','180')):null
+);
+
+let high=stableValue(
+'voltageHigh',
+d.voltage!=null?d.voltage>Number(get('kg_maxV','250')):null
+);
+
+let bat=stableValue(
+'batteryLow',
+d.battery!=null?d.battery<20:null
+);
 
 if(l!==null&&l!==lastAlarmState.light){
 let k=l?'lightOn':'lightOff';
-if(alarmConfig(k).on)triggerAlarm(k,l?'Light आ गई है':'Light चली गई है');
+
+if(alarmConfig(k).on){
+triggerAlarm(k,l?'Light आ गई है':'Light चली गई है');
+}
+
 lastAlarmState.light=l;
 }
+
 if(m!==null&&m!==lastAlarmState.motor){
 let k=m?'motorOn':'motorOff';
-if(alarmConfig(k).on)triggerAlarm(k,m?'Motor चालू हो गई है':'Motor बंद हो गई है');
+
+if(alarmConfig(k).on){
+triggerAlarm(k,m?'Motor चालू हो गई है':'Motor बंद हो गई है');
+}
+
 lastAlarmState.motor=m;
 }
-if(low===true&&alarmConfig('voltageLow').on&&!lastAlarmState.voltageLow)
+
+if(low===true&&alarmConfig('voltageLow').on&&!lastAlarmState.voltageLow){
 triggerAlarm('voltageLow','Voltage कम है');
-if(high===true&&alarmConfig('voltageHigh').on&&!lastAlarmState.voltageHigh)
+}
+
+if(high===true&&alarmConfig('voltageHigh').on&&!lastAlarmState.voltageHigh){
 triggerAlarm('voltageHigh','Voltage ज्यादा है');
+}
 
 lastAlarmState.voltageLow=low===true;
 lastAlarmState.voltageHigh=high===true;
 
-if(bat===true&&alarmConfig('batteryLow').on&&!lastAlarmState.batteryLow)
+if(bat===true&&alarmConfig('batteryLow').on&&!lastAlarmState.batteryLow){
 triggerAlarm('batteryLow','खेत फोन की Battery कम है');
+}
+
 lastAlarmState.batteryLow=bat===true;
 }
 
 function startOfflineWatch(){
 if(get('kg_role')!=='home')return;
+
 clearInterval(offlineTimer);
+
 offlineTimer=setInterval(async()=>{
 try{
 let s=await db.ref('devices/'+get('kg_id')+'/heartbeat').once('value');
-let t=s.val(),off=!t||Date.now()-t>90000;
-$('connectionText').textContent=off?'खेत फोन से खबर बंद':'खेत फोन जुड़ा है';
+
+let t=s.val();
+let off=!t||Date.now()-t>90000;
+
+$('connectionText').textContent=off
+?'खेत फोन से खबर बंद'
+:'खेत फोन जुड़ा है';
+
 $('liveDot').classList.toggle('on',!off);
+
 let stableOff=stableValue('offline',off,3);
-if(stableOff===true&&alarmConfig('offline').on&&!lastAlarmState.offline)
+
+if(stableOff===true&&alarmConfig('offline').on&&!lastAlarmState.offline){
 triggerAlarm('offline','खेत फोन से खबर आना बंद हो गया है');
-if(stableOff===false)lastAlarmState.offline=false;
-else if(stableOff===true)lastAlarmState.offline=true;
+}
+
+if(stableOff===false){
+lastAlarmState.offline=false;
+}else if(stableOff===true){
+lastAlarmState.offline=true;
+}
+
 }catch(e){}
 },30000);
 }
 
 function triggerAlarm(k,msg){
 let c=alarmConfig(k);
+
 $('alarmMessage').textContent=msg;
 $('alarmModal').classList.add('show');
+
 playTone(c.tone,c.duration,c.vibrate);
+
 clearTimeout(alarmStopTimer);
-if(c.duration!=='0')
+
+if(c.duration!=='0'){
 alarmStopTimer=setTimeout(stopAlarm,Number(c.duration)*1000);
+}
+
 if(c.repeat){
 setTimeout(()=>{
-if($('alarmModal').classList.contains('show'))
+if($('alarmModal').classList.contains('show')){
 playTone(c.tone,c.duration,c.vibrate);
+}
 },Number(c.duration||10)*1000+1500);
 }
 }
@@ -1125,35 +1699,60 @@ function playTone(t,d,v){
 try{
 let C=window.AudioContext||window.webkitAudioContext;
 let ctx=new C();
-let o=ctx.createOscillator(),g=ctx.createGain();
+
+let o=ctx.createOscillator();
+let g=ctx.createGain();
+
 o.type='sine';
 o.frequency.value=t==='1'?880:t==='2'?660:1040;
 g.gain.value=.12;
+
 o.connect(g);
 g.connect(ctx.destination);
+
 o.start();
+
 alarmAudio={ctx,o};
-if(d!=='0')setTimeout(()=>{
-try{o.stop();ctx.close();}catch(e){}
+
+if(d!=='0'){
+setTimeout(()=>{
+try{
+o.stop();
+ctx.close();
+}catch(e){}
 },Math.min(Number(d)*1000,30000));
-if(v&&navigator.vibrate)navigator.vibrate([500,250,500,250,500]);
+}
+
+if(v&&navigator.vibrate){
+navigator.vibrate([500,250,500,250,500]);
+}
+
 }catch(e){}
 }
 
 function stopAlarm(){
 clearTimeout(alarmStopTimer);
+
 if(alarmAudio){
-try{alarmAudio.o.stop();alarmAudio.ctx.close();}catch(e){}
+try{
+alarmAudio.o.stop();
+alarmAudio.ctx.close();
+}catch(e){}
+
 alarmAudio=null;
 }
+
 if(navigator.vibrate)navigator.vibrate(0);
+
 $('alarmModal').classList.remove('show');
 }
 
 /* HISTORY AND PAIRING */
 
 async function logState(type,msg,value){
-let key='kg_prev_'+type,prev=get(key,'');
+let key='kg_prev_'+type;
+let prev=get(key,'');
+
 if(prev!==String(value)){
 set(key,value);
 await addHistory(msg);
@@ -1162,6 +1761,7 @@ await addHistory(msg);
 
 async function addHistory(message){
 if(!db)return;
+
 try{
 await db.ref('devices/'+get('kg_id')+'/history').push({
 message,
@@ -1173,10 +1773,12 @@ ts:Date.now()
 
 function renderHistory(){
 let list=$('historyList');
+
 if(!historyCache.length){
 list.innerHTML='<p class="note">अभी कोई Record नहीं है।</p>';
 return;
 }
+
 list.innerHTML=historyCache.slice(0,60).map(x=>
 `<div class="history"><b>${escapeHtml(x.message||'घटना')}</b><br><span class="muted">${escapeHtml(x.timeText||'')}</span></div>`
 ).join('');
@@ -1184,17 +1786,28 @@ list.innerHTML=historyCache.slice(0,60).map(x=>
 
 function escapeHtml(s){
 return String(s).replace(/[&<>"']/g,c=>({
-'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+'&':'&amp;',
+'<':'&lt;',
+'>':'&gt;',
+'"':'&quot;',
+"'":'&#39;'
 }[c]));
 }
 
 function showPairCode(){
 let area=$('pairArea');
+
 area.classList.toggle('hidden');
 $('pairId').textContent=get('kg_id');
 $('qrcode').innerHTML='';
-if(window.QRCode)
-new QRCode($('qrcode'),{text:get('kg_id'),width:170,height:170});
+
+if(window.QRCode){
+new QRCode($('qrcode'),{
+text:get('kg_id'),
+width:170,
+height:170
+});
+}
 }
 
 async function startQrScan(){
@@ -1202,17 +1815,22 @@ if(!window.Html5Qrcode){
 toast('QR Scanner अभी लोड नहीं हुआ');
 return;
 }
+
 try{
 qrScanner=new Html5Qrcode('qrReader');
+
 await qrScanner.start(
 {facingMode:'environment'},
 {fps:10,qrbox:{width:220,height:220}},
 txt=>{
 $('joinId').value=txt.trim();
+
 qrScanner.stop();
+
 toast('Khet ID मिल गई');
 }
 );
+
 }catch(e){
 toast('QR Camera नहीं खुला: '+e);
 }
@@ -1220,21 +1838,36 @@ toast('QR Camera नहीं खुला: '+e);
 
 function saveProfile(){
 let n=$('settingName').value.trim();
-if(!n){toast('नाम लिखें');return;}
+
+if(!n){
+toast('नाम लिखें');
+return;
+}
+
 set('kg_name',n);
 $('welcomeName').textContent='नमस्ते '+n;
+
 toast('नाम सुरक्षित हुआ');
 }
 
 function resetLocalSetup(){
 if(confirm('क्या इस फोन का स्थानीय सेटअप हटाना है? Firebase का पुराना Record नहीं मिटेगा।')){
-['kg_name','kg_role','kg_id','kg_meter'].forEach(k=>localStorage.removeItem(k));
+[
+'kg_name',
+'kg_role',
+'kg_id',
+'kg_meter'
+].forEach(k=>localStorage.removeItem(k));
+
 location.reload();
 }
 }
 
+/* APP START */
+
 window.addEventListener('load',()=>{
 setTimeout(()=>$('welcome')?.remove(),2700);
+
 if(get('kg_id')){
 bootApp();
 }else{
