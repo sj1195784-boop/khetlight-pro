@@ -1,4 +1,7 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>खेत गार्ड</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -8,236 +11,271 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script async src="https://docs.opencv.org/4.8.0/opencv.js"></script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
-body{background:#eef2f5;font-size:18px;padding-bottom:95px}
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#eef2f5;color:#17202a;font-size:18px;padding-bottom:95px}
 header{background:#07111f;color:#fff;padding:24px 18px 50px;border-radius:0 0 25px 25px}
+header h1{font-size:28px}header p{color:#b9c5d3;margin-top:6px}
 .container{padding:17px;max-width:680px;margin:auto}
 .card{background:#fff;padding:19px;border-radius:19px;margin:-34px 0 16px;box-shadow:0 4px 15px #0001}
-.card.plain{margin-top:0}.big{font-size:25px;font-weight:bold}
-.small{color:#687582;font-size:16px;line-height:1.5}
-button{border:0;background:#16a34a;color:#fff;padding:14px;border-radius:30px;font-size:18px;font-weight:bold;width:100%;margin:6px 0}
+.card.plain{margin-top:0}.card h2{font-size:22px;margin-bottom:15px}
+.big{font-size:27px;font-weight:bold}.small{color:#687582;font-size:16px;line-height:1.5}
+button{border:0;background:#16a34a;color:#fff;padding:14px 18px;border-radius:30px;font-size:18px;font-weight:bold;width:100%;margin:6px 0}
 button.dark{background:#07111f}button.grey{background:#667085}
-input,select{width:100%;padding:14px;border:1px solid #d5dce3;border-radius:12px;font-size:18px;margin:8px 0 15px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.box{background:#f3f7f5;padding:15px;border-radius:15px}
-.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:none;justify-content:space-around;z-index:20;box-shadow:0 -3px 15px #0002}
-.nav button{background:none;color:#344054;font-size:13px;width:auto}
+input,select{width:100%;padding:14px;border:1px solid #d5dce3;border-radius:12px;font-size:18px;margin:8px 0 15px;background:#fff}
+label{font-weight:bold}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.status-box{background:#f3f7f5;padding:15px;border-radius:15px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:none;justify-content:space-around;padding:10px 3px;box-shadow:0 -3px 15px #0002;z-index:20}
+.nav button{background:transparent;color:#344054;font-size:13px;width:auto;padding:6px}
 .nav button.active{color:#159447}.page{display:none}.page.active{display:block}
 #latestPhoto,video{width:100%;border-radius:12px;margin-top:10px;background:#000}
+.history-item{padding:13px 4px;border-bottom:1px solid #e5e7eb;line-height:1.5}
+.check{display:block;margin:14px 0}.check input{width:auto;margin-right:8px}
 .result{background:#f3f7f5;border-radius:14px;padding:14px;margin:12px 0;line-height:1.6}
 .result img{width:100%;border-radius:10px}
-.check{display:block;margin:14px 0}.check input{width:auto}
 #night{position:fixed;inset:0;background:#000;z-index:99;display:none}
-.warn{background:#fff7ed;padding:14px;border-radius:14px}
-.history-item{padding:12px 0;border-bottom:1px solid #eee}
-</style></head><body>
-<header><h1>🌱 खेत गार्ड</h1><p id="hello">खेत और ट्यूबवेल की निगरानी</p></header>
+#nightDot{position:absolute;right:14px;bottom:14px;width:8px;height:8px;border-radius:50%;background:#12351f}
+.warn{background:#fff7ed;border:1px solid #fed7aa;padding:14px;border-radius:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<header><h1>🌱 खेत गार्ड</h1><p id="hello">आपके खेत और ट्यूबवेल की निगरानी</p></header>
 <div class="container">
-<section id="setupPage" class="page"><div class="card"><h2>अपना खेत जोड़ें</h2>
-<label>नाम</label><input id="userName">
-<label>खेत ID</label><input id="khetId" placeholder="खाली छोड़ो तो नई बनेगी">
-<label>फोन</label><select id="phoneMode">
-<option value="home">🏠 घर वाला</option><option value="field">🌾 खेत वाला</option></select>
-<button onclick="saveSetup()">शुरू करें</button>
-<p class="small">एक ही ID घर के 2-3 फोन में डालने से सब पर अलार्म बजेगा।</p></div></section>
-
+<section id="setupPage" class="page"><div class="card">
+<h2>अपना खेत जोड़ें</h2>
+<label>आपका नाम</label><input id="userName" placeholder="अपना नाम लिखें">
+<label>खेत ID</label><input id="khetId" placeholder="खाली छोड़ो तो नई बन जाएगी">
+<label>इस फोन का उपयोग</label>
+<select id="phoneMode"><option value="home">🏠 घर वाला फोन</option><option value="field">🌾 खेत वाला फोन</option></select>
+<label>मीटर</label>
+<select id="meterType"><option value="needle">सुई वाला मीटर</option><option value="digital">डिजिटल मीटर</option></select>
+<button onclick="saveSetup()">शुरू करें ➜</button>
+<p class="small">एक ही Khet ID घर के 2-3 फोन में डालने से सब पर एक साथ अलार्म बजेगा।</p>
+</div></section>
 <section id="homePage" class="page">
-<div class="card"><h2>स्थिति</h2><div class="grid">
-<div class="box"><p class="small">बिजली</p><p class="big" id="lightStatus">पता नहीं</p></div>
-<div class="box"><p class="small">Voltage / Highest</p><p class="big" id="voltageValue">--</p></div>
-<div class="box"><p class="small">मोटर</p><p class="big" id="motorStatus">पता नहीं</p></div>
-<div class="box"><p class="small">Ampere / Highest</p><p class="big" id="ampValue">--</p></div>
-<div class="box"><p class="small">बैटरी</p><p class="big" id="batteryValue">--%</p></div>
-<div class="box"><p class="small">पक्का</p><p class="big" id="confValue">--%</p></div></div>
-<p class="small" id="updateTime"></p><p class="small" id="photoQuality"></p></div>
-
-<div class="card plain" id="fieldCard" style="display:none"><h2>🌾 खेत कैमरा</h2>
-<div class="warn">⚠️ फोन बंद मत करो, Raat Mode दबाओ।</div>
-<p id="camStatus">कैमरा बंद है</p><video id="cam" autoplay muted playsinline></video>
+<div class="card"><h2>बिजली की स्थिति</h2><div class="grid">
+<div class="status-box"><p class="small">बिजली</p><p class="big" id="lightStatus">पता नहीं</p></div>
+<div class="status-box"><p class="small">वोल्टेज / Highest</p><p class="big" id="voltageValue">-- V</p></div>
+<div class="status-box"><p class="small">मोटर</p><p class="big" id="motorStatus">पता नहीं</p></div>
+<div class="status-box"><p class="small">Ampere / Highest</p><p class="big" id="ampValue">-- A</p></div>
+<div class="status-box"><p class="small">खेत फोन बैटरी</p><p class="big" id="batteryValue">--%</p></div>
+<div class="status-box"><p class="small">पक्का कितना</p><p class="big" id="confValue">--%</p></div>
+</div><p class="small" id="updateTime">अभी कोई जानकारी नहीं</p>
+<p class="small" id="photoQuality"></p></div>
+<div class="card plain" id="fieldCard" style="display:none">
+<h2>🌾 खेत कैमरा</h2>
+<div class="warn">⚠️ इस फोन को बंद मत करो। स्क्रीन के लिए नीचे Raat Mode दबाओ।</div>
+<p id="camStatus" style="margin-top:12px">कैमरा बंद है</p>
+<video id="cam" autoplay muted playsinline></video>
 <canvas id="work" style="display:none"></canvas>
 <button onclick="startCamera()">▶️ कैमरा चालू करो</button>
-<button class="dark" onclick="nightOn()">🌙 Raat Mode</button>
-<label class="check"><input type="checkbox" id="flashOn"> फोटो पर 1 सेकंड Flash</label>
+<button class="dark" onclick="nightOn()">🌙 Raat Mode, स्क्रीन काली करो</button>
+<label class="check"><input type="checkbox" id="flashOn"> रात में फोटो पर 1 सेकंड Flash</label>
 <button class="grey" onclick="learnSound()">🎤 मोटर की आवाज़ सीखो</button>
-<button class="grey" id="soundBtn" onclick="toggleSound()">🎤 आवाज़ जाँच चालू करो</button>
-<p class="small" id="soundStatus">आवाज़ जाँच बंद है</p></div>
-
+<button class="grey" id="soundBtn" onclick="toggleSound()">🎤 आवाज़ वाली जाँच चालू करो</button>
+<p class="small" id="soundStatus">आवाज़ वाली जाँच बंद है</p>
+</div>
 <div class="card plain"><h2>आखिरी तस्वीर</h2>
-<img id="latestPhoto" style="display:none"><p class="small" id="photoMessage">कोई तस्वीर नहीं</p>
+<img id="latestPhoto" style="display:none">
+<p id="photoMessage" class="small">अभी कोई तस्वीर नहीं मिली।</p>
 <button onclick="requestPhoto()">📸 ताज़ा फोटो मंगवाओ</button>
-<p class="small" id="reqStatus"></p></div></section>
-
-<section id="testPage" class="page"><div class="card"><h2>🧪 Auto Testing</h2>
-<p class="small">फोटो चुनो। मीटर कहीं भी हो, V A किसी भी तरफ हो, sui ke muh ke saamne wala number padhega।</p>
+<p class="small" id="reqStatus"></p></div>
+</section>
+<section id="testPage" class="page"><div class="card">
+<h2>🧪 Auto Testing</h2>
+<p class="small">5-10 फोटो एक साथ चुनो। मीटर कहीं भी हो, V A किसी भी तरफ हो, sui ke muh ke saamne wala number padhega।</p>
 <input type="file" id="testFiles" accept="image/*" multiple>
 <button onclick="runTests()">जाँच शुरू करो</button>
-<p class="big" id="testSummary"></p><div id="testResults"></div></div></section>
-
-<section id="historyPage" class="page"><div class="card"><h2>📋 रिकॉर्ड</h2>
-<p class="small" id="todayRecord"></p><div id="historyList"></div></div></section>
-
+<p class="big" id="testSummary"></p><div id="testResults"></div>
+</div></section>
+<section id="historyPage" class="page"><div class="card">
+<h2>📋 रिकॉर्ड</h2><p id="todayRecord" class="small"></p>
+<div id="historyList">अभी कोई रिकॉर्ड नहीं है।</div>
+</div></section>
 <section id="settingsPage" class="page">
 <div class="card"><h2>⚙️ सेटिंग</h2>
-<label>नाम</label><input id="settingName"><label>खेत ID</label><input id="settingKhetId">
-<label>फोन</label><select id="settingMode">
-<option value="home">🏠 घर वाला</option><option value="field">🌾 खेत वाला</option></select>
+<label>आपका नाम</label><input id="settingName">
+<label>खेत ID</label><input id="settingKhetId">
+<label>फोन का उपयोग</label>
+<select id="settingMode"><option value="home">🏠 घर वाला फोन</option><option value="field">🌾 खेत वाला फोन</option></select>
 <label>Voltage कम से कम</label><input id="vMin" type="number" value="180">
 <label>Voltage ज़्यादा से ज़्यादा</label><input id="vMax" type="number" value="250">
 <button onclick="saveSettings()">सेटिंग सुरक्षित करें</button>
-<div id="qr" style="margin:16px auto;width:180px"></div></div>
+<div id="qr" style="margin:16px auto;width:180px"></div>
+<p class="small">दूसरे फोन में यही Khet ID डाल दो।</p>
+</div>
 <div class="card plain"><h2>🔔 अलार्म</h2>
-<label class="check"><input type="checkbox" id="alarmLight"> बिजली आने जाने</label>
-<label class="check"><input type="checkbox" id="alarmMotor"> मोटर बंद</label>
-<label class="check"><input type="checkbox" id="alarmVoltage"> Voltage कम ज़्यादा</label>
-<label class="check"><input type="checkbox" id="alarmBattery"> बैटरी कम</label>
-<label class="check"><input type="checkbox" id="alarmLost"> संपर्क टूटा, 2 मिनट</label>
-<label class="check"><input type="checkbox" id="voiceOn"> हिंदी में बोलकर</label>
-<button class="dark" onclick="notifyUser('खेत में लाइट आ गई है',700)">अलार्म टेस्ट</button>
-</div></section></div>
+<label class="check"><input type="checkbox" id="alarmLight"> बिजली आने जाने पर</label>
+<label class="check"><input type="checkbox" id="alarmMotor"> मोटर बंद होने पर</label>
+<label class="check"><input type="checkbox" id="alarmVoltage"> Voltage कम ज़्यादा पर</label>
+<label class="check"><input type="checkbox" id="alarmBattery"> बैटरी कम पर</label>
+<label class="check"><input type="checkbox" id="alarmLost"> संपर्क टूटने पर, 2 मिनट</label>
+<label class="check"><input type="checkbox" id="voiceOn"> हिंदी में बोलकर अलार्म</label>
+<button class="dark" onclick="notifyUser('खेत में लाइट आ गई है',700)">अलार्म टेस्ट करो</button>
+</div></section>
+</div>
 <nav class="nav" id="nav">
 <button class="active" onclick="showPage('homePage',this)">🏠<br>होम</button>
 <button onclick="showPage('testPage',this)">🧪<br>Testing</button>
 <button onclick="showPage('historyPage',this)">📋<br>रिकॉर्ड</button>
-<button onclick="showPage('settingsPage',this)">⚙️<br>सेटिंग</button></nav>
-<div id="night" ondblclick="nightOff()"></div> <script>
+<button onclick="showPage('settingsPage',this)">⚙️<br>सेटिंग</button>
+</nav>
+<div id="night" ondblclick="nightOff()"><div id="nightDot"></div></div><script>
 const firebaseConfig={apiKey:"AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",authDomain:"khetlight-pro.firebaseapp.com",databaseURL:"https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"khetlight-pro",storageBucket:"khetlight-pro.firebasestorage.app",messagingSenderId:"1050487455973",appId:"1:1050487455973:web:845ec9a94bb2bfdeac540c"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.database(),$=id=>document.getElementById(id);
 let latestData=null,lastLight=null,lastMotor=null,camTimer=null,stream=null,lastReq=0;
-let soundOn=false,soundLevel=null,learnedSound=+localStorage.getItem('learnedSound')||0;
-let analyser=null,lostAlarmed=false,pending=null;
-function showPage(id,b){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-$(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
-if(b)b.classList.add('active');}
-function makeId(){return 'KHET-'+Math.random().toString(36).slice(2,8).toUpperCase();}
-function saveSetup(){if(!$('userName').value.trim())return alert('नाम भरो');
-localStorage.setItem('userName',$('userName').value.trim());
-localStorage.setItem('khetId',$('khetId').value.trim().toUpperCase()||makeId());
-localStorage.setItem('phoneMode',$('phoneMode').value);startApp();}
-function saveSettings(){localStorage.setItem('userName',$('settingName').value.trim());
+let soundOn=false,soundLevel=null,learnedSound=Number(localStorage.getItem('learnedSound')||0);
+let audioCtx=null,analyser=null,lostAlarmed=false,pending=null;
+function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+$(id).classList.add('active');
+document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+if(btn)btn.classList.add('active');}
+function makeId(){return 'KHET-'+Math.random().toString(36).slice(2,8).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();}
+function saveSetup(){const name=$('userName').value.trim();
+let id=$('khetId').value.trim().toUpperCase()||makeId();
+if(!name){alert('नाम भरो');return;}
+localStorage.setItem('userName',name);localStorage.setItem('khetId',id);
+localStorage.setItem('phoneMode',$('phoneMode').value);
+localStorage.setItem('meterType',$('meterType').value);startApp();}
+function saveSettings(){
+localStorage.setItem('userName',$('settingName').value.trim());
 localStorage.setItem('khetId',$('settingKhetId').value.trim().toUpperCase());
 localStorage.setItem('phoneMode',$('settingMode').value);
 ['vMin','vMax'].forEach(k=>localStorage.setItem(k,$(k).value));
 ['alarmLight','alarmMotor','alarmVoltage','alarmBattery','alarmLost','voiceOn']
-.forEach(k=>localStorage.setItem(k,$(k).checked));alert('हो गया');startApp();}
-function loadSettings(){$('settingName').value=localStorage.getItem('userName')||'';
+.forEach(k=>localStorage.setItem(k,$(k).checked));
+alert('सेटिंग सुरक्षित हो गई');startApp();}
+function loadSettings(){
+$('settingName').value=localStorage.getItem('userName')||'';
 $('settingKhetId').value=localStorage.getItem('khetId')||'';
 $('settingMode').value=localStorage.getItem('phoneMode')||'home';
 ['vMin','vMax'].forEach(k=>{if(localStorage.getItem(k))$(k).value=localStorage.getItem(k);});
 ['alarmLight','alarmMotor','alarmVoltage','alarmBattery','alarmLost','voiceOn']
 .forEach(k=>$(k).checked=localStorage.getItem(k)!=='false');
-$('qr').innerHTML='';try{new QRCode($('qr'),{text:localStorage.getItem('khetId')||'',width:180,height:180});}catch(e){}}
+$('qr').innerHTML='';
+try{new QRCode($('qr'),{text:localStorage.getItem('khetId')||'',width:180,height:180});}catch(e){}}
 async function startApp(){const id=localStorage.getItem('khetId');
-if(!id)return showPage('setupPage',null);
-$('hello').textContent='नमस्ते '+localStorage.getItem('userName')+' | '+id;
+if(!id){showPage('setupPage',null);return;}
+$('hello').textContent='नमस्ते '+localStorage.getItem('userName')+' 🙏 | '+id;
 $('nav').style.display='flex';
 $('fieldCard').style.display=localStorage.getItem('phoneMode')==='field'?'block':'none';
 loadSettings();showPage('homePage',document.querySelector('.nav button'));
-try{if(!auth.currentUser)await auth.signInAnonymously();}catch(e){return alert(e.message);}
+try{if(!auth.currentUser)await auth.signInAnonymously();}
+catch(e){alert('Firebase नहीं जुड़ा: '+e.message);return;}
 loadLatest();loadHistory();watchPhotoRequest();setInterval(checkLost,15000);
-if(pending)sendData(pending);}
+if(pending){sendData(pending);pending=null;}}
 function loadLatest(){const id=localStorage.getItem('khetId');
 db.ref('devices/'+id+'/latest').off();
-db.ref('devices/'+id+'/latest').on('value',s=>{latestData=s.val();if(!latestData)return;
-lostAlarmed=false;const d=latestData;
-$('lightStatus').textContent=d.light?'🟢 चालू':d.light===false?'🔴 बंद':'पता नहीं';
-$('voltageValue').textContent=d.voltage!=null?Math.round(d.voltage)+' / '+(d.vMaxScale||'?')+' V':'पता नहीं';
-$('motorStatus').textContent=d.motor?'🟢 चालू':d.motor===false?'🔴 बंद':'पता नहीं';
-$('ampValue').textContent=d.amp!=null?(+d.amp).toFixed(1)+' / '+(d.aMaxScale||'?')+' A':'पता नहीं';
-$('batteryValue').textContent=d.battery!=null?d.battery+'%':'--%';
-$('confValue').textContent=(d.confidence??'--')+'%';
-$('updateTime').textContent='आखिरी अपडेट: '+(d.time||'');
-$('photoQuality').textContent=d.quality||'';
-if(d.photo){$('latestPhoto').src=d.photo;$('latestPhoto').style.display='block';
-$('photoMessage').style.display='none';}checkAlarms(d);});}
-function loadHistory(){db.ref('devices/'+localStorage.getItem('khetId')+'/history')
-.limitToLast(80).on('value',s=>{const r=s.val();if(!r)return;
+db.ref('devices/'+id+'/latest').on('value',s=>{
+latestData=s.val();if(!latestData)return;lostAlarmed=false;
+$('lightStatus').textContent=latestData.light===true?'🟢 चालू':latestData.light===false?'🔴 बंद':'पता नहीं';
+$('voltageValue').textContent=latestData.voltage!=null?Math.round(latestData.voltage)+' / '+(latestData.vMaxScale||'?')+' V':'पता नहीं';
+$('motorStatus').textContent=latestData.motor===true?'🟢 चालू':latestData.motor===false?'🔴 बंद':'पता नहीं';
+$('ampValue').textContent=latestData.amp!=null?Number(latestData.amp).toFixed(1)+' / '+(latestData.aMaxScale||'?')+' A':'पता नहीं';
+$('batteryValue').textContent=latestData.battery!=null?latestData.battery+'%':'--%';
+$('confValue').textContent=latestData.confidence!=null?latestData.confidence+'%':'--%';
+$('updateTime').textContent='आखिरी अपडेट: '+(latestData.time||'--');
+$('photoQuality').textContent=latestData.quality||'';
+if(latestData.photo){$('latestPhoto').src=latestData.photo;
+$('latestPhoto').style.display='block';$('photoMessage').style.display='none';}
+checkAlarms(latestData);});}
+function loadHistory(){const id=localStorage.getItem('khetId');
+db.ref('devices/'+id+'/history').limitToLast(80).on('value',s=>{
+const r=s.val();if(!r){$('historyList').textContent='अभी कोई रिकॉर्ड नहीं है।';return;}
 $('historyList').innerHTML=Object.values(r).reverse().map(i=>
-'<div class="history-item">'+i.time+'<br>'+i.message+'</div>').join('');});}
-const enabled=k=>localStorage.getItem(k)!=='false';
+'<div class="history-item">'+i.time+'<br>'+i.message+'</div>').join('');
+let lightMin=0,motorMin=0,prev=null;
+Object.values(r).forEach(i=>{if(prev&&i.ts&&prev.ts){
+const m=Math.min(10,(i.ts-prev.ts)/60000);
+if(prev.light)lightMin+=m;if(prev.motor)motorMin+=m;}prev=i;});
+$('todayRecord').textContent='रिकॉर्ड के हिसाब से light लगभग '+(lightMin/60).toFixed(1)+
+' घंटे, motor लगभग '+(motorMin/60).toFixed(1)+' घंटे चली।';});}
+function enabled(k){return localStorage.getItem(k)!=='false';}
 function checkAlarms(d){
 if(lastLight!==null&&lastLight!==d.light&&enabled('alarmLight'))
 notifyUser(d.light?'खेत में लाइट आ गई है':'खेत में लाइट चली गई है',d.light?880:440);
-if(lastMotor&&d.motor===false&&enabled('alarmMotor'))notifyUser('मोटर बंद हो गई है',520);
-if(d.voltage>20&&enabled('alarmVoltage')){
-if(d.voltage<+localStorage.getItem('vMin')||d.voltage>+localStorage.getItem('vMax'))
-if(!window.vA){notifyUser('Voltage ठीक नहीं है',600);window.vA=true;}}
-if(d.battery<20&&!window.lB&&enabled('alarmBattery')){notifyUser('बैटरी कम है',500);window.lB=true;}
-lastLight=d.light;lastMotor=d.motor;}
-function checkLost(){if(latestData&&localStorage.getItem('phoneMode')!=='field'&&
-Date.now()-latestData.ts>120000&&!lostAlarmed&&enabled('alarmLost')){
+if(lastMotor===true&&d.motor===false&&enabled('alarmMotor'))notifyUser('मोटर बंद हो गई है',520);
+if(d.light&&d.motor===false)
+$('photoQuality').textContent=(d.quality||'')+' | ⚠️ लाइट है पर मोटर बंद है';
+if(d.voltage!=null&&enabled('alarmVoltage')){
+const lo=Number(localStorage.getItem('vMin')||180),hi=Number(localStorage.getItem('vMax')||250);
+if(d.voltage<lo&&d.voltage>20&&!window.vLow){notifyUser('Voltage कम है',600);window.vLow=true;}
+if(d.voltage>hi&&!window.vHigh){notifyUser('Voltage ज़्यादा है',600);window.vHigh=true;}
+if(d.voltage>=lo&&d.voltage<=hi){window.vLow=false;window.vHigh=false;}}
+if(d.battery!=null&&d.battery<20&&!window.lowBatt&&enabled('alarmBattery')){
+notifyUser('खेत फोन की बैटरी कम है',500);window.lowBatt=true;}
+if(d.battery>=20)window.lowBatt=false;lastLight=d.light;lastMotor=d.motor;}
+function checkLost(){if(!latestData||!latestData.ts)return;
+if(localStorage.getItem('phoneMode')==='field')return;
+if(Date.now()-latestData.ts>120000&&!lostAlarmed&&enabled('alarmLost')){
 lostAlarmed=true;notifyUser('खेत फोन से संपर्क टूट गया है',380);}}
-function notifyUser(m,f){alert(m);navigator.vibrate&&navigator.vibrate([500,200,500]);
-try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=f||880;
-o.connect(a.destination);o.start();setTimeout(()=>o.stop(),2000);}catch(e){}
-if(enabled('voiceOn'))setTimeout(()=>{const s=new SpeechSynthesisUtterance(m);
-s.lang='hi-IN';speechSynthesis.speak(s);},900);}
-async function requestPhoto(){if(Date.now()-lastReq<30000)return $('reqStatus').textContent='30 सेकंड रुको';
-lastReq=Date.now();await db.ref('devices/'+localStorage.getItem('khetId')+'/photoRequest')
-.set({ts:Date.now()});$('reqStatus').textContent='फोटो मांगी है';}
-function watchPhotoRequest(){if(localStorage.getItem('phoneMode')!=='field')return;
-db.ref('devices/'+localStorage.getItem('khetId')+'/photoRequest').on('value',s=>{
-const r=s.val();if(r&&Date.now()-r.ts<60000&&window.camReady)capturePhoto(true);});} function imgToCanvas(img){const c=document.createElement('canvas');
-const s=Math.min(1,1000/img.naturalWidth);c.width=img.naturalWidth*s;c.height=img.naturalHeight*s;
+function notifyUser(msg,freq){alert(msg);
+if(navigator.vibrate)navigator.vibrate([500,200,500,200,500]);
+try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();
+o.frequency.value=freq||880;g.gain.value=.25;o.connect(g);g.connect(a.destination);
+o.start();setTimeout(()=>o.stop(),2200);}catch(e){}
+if(enabled('voiceOn'))setTimeout(()=>{try{
+const s=new SpeechSynthesisUtterance(msg);s.lang='hi-IN';s.rate=.9;
+speechSynthesis.speak(s);}catch(e){}},900);}
+async function requestPhoto(){
+if(Date.now()-lastReq<30000){$('reqStatus').textContent='30 सेकंड रुको, फिर मंगवाओ';return;}
+lastReq=Date.now();const id=localStorage.getItem('khetId');
+await db.ref('devices/'+id+'/photoRequest').set({ts:Date.now()});
+$('reqStatus').textContent='फोटो मांगी है, थोड़ा रुको';}
+function watchPhotoRequest(){
+if(localStorage.getItem('phoneMode')!=='field')return;
+const id=localStorage.getItem('khetId');
+db.ref('devices/'+id+'/photoRequest').on('value',s=>{const r=s.val();
+if(r&&Date.now()-r.ts<60000&&window.camReady)capturePhoto(true);});}function imgToCanvas(img,maxW){const c=document.createElement('canvas');
+const scale=Math.min(1,(maxW||1000)/img.naturalWidth);
+c.width=Math.round(img.naturalWidth*scale);
+c.height=Math.round(img.naturalHeight*scale);
 c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;}
-function qualityOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-let sum=0,n=0;for(let i=0;i<d.length;i+=40){sum+=(d[i]+d[i+1]+d[i+2])/3;n++;}
-const a=sum/n;return a<45?'⚠️ बहुत अंधेरा':a<80?'⚠️ रोशनी कम':'फोटो ठीक है';}
+function qualityOf(canvas){const d=canvas.getContext('2d')
+.getImageData(0,0,canvas.width,canvas.height).data;
+let sum=0,n=0,bright=0;
+for(let i=0;i<d.length;i+=40){const v=(d[i]+d[i+1]+d[i+2])/3;
+sum+=v;n++;if(v>235)bright++;}
+const avg=sum/n;let q='फोटो ठीक है';
+if(avg<45)q='⚠️ बहुत अंधेरा है';else if(avg<80)q='⚠️ रोशनी कम है';
+else if(bright/n>.35)q='⚠️ तेज़ रोशनी पड़ रही है';
+return{text:q};}
 function findMeters(canvas){
-if(typeof cv==='undefined'||!cv.Mat)return{meters:[],error:'हिस्सा load हो रहा है, 10 सेकंड रुको'};
-let src=cv.imread(canvas),g=new cv.Mat(),b=new cv.Mat(),e=new cv.Mat(),
-cs=new cv.MatVector(),h=new cv.Mat();
-try{cv.cvtColor(src,g,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(g,b,new cv.Size(5,5),0);
-cv.Canny(b,e,50,150);cv.findContours(e,cs,h,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
-let boxes=[],A=canvas.width*canvas.height;
-for(let i=0;i<cs.size();i++){const cnt=cs.get(i),area=cv.contourArea(cnt);
-if(area<A*.006||area>A*.5){cnt.delete();continue;}
-const ap=new cv.Mat();cv.approxPolyDP(cnt,ap,.02*cv.arcLength(cnt,true),true);
+if(typeof cv==='undefined'||!cv.Mat)
+return{meters:[],error:'Meter pehchanne wala hissa load ho raha hai, 10 second ruk ke fir try karo'};
+let src=cv.imread(canvas),gray=new cv.Mat(),blur=new cv.Mat(),
+edges=new cv.Mat(),contours=new cv.MatVector(),hier=new cv.Mat();
+try{cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+cv.GaussianBlur(gray,blur,new cv.Size(5,5),0);cv.Canny(blur,edges,50,150);
+cv.findContours(edges,contours,hier,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
+let boxes=[];const imgArea=canvas.width*canvas.height;
+for(let i=0;i<contours.size();i++){const cnt=contours.get(i),area=cv.contourArea(cnt);
+if(area<imgArea*.006||area>imgArea*.5){cnt.delete();continue;}
+const approx=new cv.Mat();
+cv.approxPolyDP(cnt,approx,.02*cv.arcLength(cnt,true),true);
 const r=cv.boundingRect(cnt),ratio=r.width/r.height;
-if(ap.rows>=4&&ap.rows<=8&&ratio>.6&&ratio<1.6&&area/(r.width*r.height)>.5)
+if(approx.rows>=4&&approx.rows<=8&&ratio>.6&&ratio<1.6&&area/(r.width*r.height)>.5)
 boxes.push({x:r.x,y:r.y,w:r.width,h:r.height,area});
-ap.delete();cnt.delete();}
+approx.delete();cnt.delete();}
 boxes.sort((a,b)=>b.area-a.area);let picked=[];
-for(const x of boxes){if(!picked.some(p=>Math.abs(p.x-x.x)<x.w*.4&&Math.abs(p.y-x.y)<x.h*.4))
-picked.push(x);if(picked.length>6)break;}
-let best=null,score=-1;
+for(const b of boxes){
+if(!picked.some(p=>Math.abs(p.x-b.x)<b.w*.4&&Math.abs(p.y-b.y)<b.h*.4))picked.push(b);
+if(picked.length>=6)break;}
+let best=null,bestScore=-1;
 for(let i=0;i<picked.length;i++)for(let j=i+1;j<picked.length;j++){
-const a=picked[i],b=picked[j],sr=Math.min(a.area,b.area)/Math.max(a.area,b.area);
-if(sr>.4&&sr>score){score=sr;best=[a,b];}}
+const a=picked[i],b=picked[j];
+const sr=Math.min(a.area,b.area)/Math.max(a.area,b.area);
+if(sr>.4&&sr>bestScore){bestScore=sr;best=[a,b];}}
 return{meters:best||picked.slice(0,2)};
-}catch(err){return{meters:[],error:err.message};}
-finally{[src,g,b,e,cs,h].forEach(m=>{try{m.delete()}catch(x){}});}}
-/* Meter ko bada karke akshar aur saare number, unki jagah ke saath padho */
-async function readMeterText(canvas,box){
-const S=3,c=document.createElement('canvas');
-c.width=box.w*S;c.height=(box.h+box.h*.35)*S;const x=c.getContext('2d');
-x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-x.drawImage(canvas,box.x,box.y,box.w,box.h+box.h*.35,0,0,c.width,c.height);
-try{const r=await Tesseract.recognize(c,'eng');
-const text=(r.data.text||'').toUpperCase();
-let type=null;
-if(/VOLT/.test(text))type='V';else if(/AMP/.test(text))type='A';
-else if(/\bV\b/.test(text))type='V';else if(/\bA\b/.test(text))type='A';
-let nums=[];
-(r.data.words||[]).forEach(w=>{
-const t=w.text.replace(/[^0-9.]/g,'');if(!t)return;
-const v=parseFloat(t);if(isNaN(v)||v>1000)return;
-nums.push({value:v,
-x:box.x+((w.bbox.x0+w.bbox.x1)/2)/S,
-y:box.y+((w.bbox.y0+w.bbox.y1)/2)/S});});
-/* ek hi number do baar aaya ho to ek rakho */
-nums=nums.filter((n,i)=>nums.findIndex(m=>m.value===n.value&&
-Math.hypot(m.x-n.x,m.y-n.y)<box.w*.15)===i);
-return{type,nums,text};
-}catch(e){return{type:null,nums:[],text:''};}}
-/* Sui ka beech neeche dayein taraf, sui ka muh dhundho */
+}catch(e){return{meters:[],error:e.message};}
+finally{[src,gray,blur,edges,contours,hier].forEach(m=>{try{m.delete()}catch(e){}});}}
 function readNeedle(canvas,box){
 const px=box.x+box.w*.62,py=box.y+box.h*.80,R=Math.min(box.w,box.h)*.95;
 const img=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
 const W=canvas.width;
-const dark=(x,y)=>{x=Math.round(x);y=Math.round(y);
+function dark(x,y){x=Math.round(x);y=Math.round(y);
 if(x<0||y<0||x>=W||y>=canvas.height)return false;
-const i=(y*W+x)*4;return(img[i]+img[i+1]+img[i+2])/3<100;};
+const i=(y*W+x)*4;return (img[i]+img[i+1]+img[i+2])/3<100;}
 let best=null,bestScore=0,second=0;
 for(let deg=-95;deg<=60;deg+=1){
 const rad=deg*Math.PI/180,dx=Math.sin(rad),dy=-Math.cos(rad);
@@ -248,81 +286,88 @@ const s=total?hit/total:0;
 if(s>bestScore){second=bestScore;bestScore=s;
 best={angle:deg,tipX:px+dx*lastHit,tipY:py+dy*lastHit};}
 else if(s>second)second=s;}
-return{...best,px,py,score:bestScore,
-confidence:Math.round(Math.max(0,Math.min(95,bestScore*140-(second>.6?30:0))))};}
-/* Sui ke muh ke saamne wala number, beech me ho to hisaab se */
+return{...best,px,py,confidence:Math.round(
+Math.max(0,Math.min(95,bestScore*140-(second>.6?30:0))))};}
+async function readMeterText(canvas,box){
+const S=3,c=document.createElement('canvas');
+c.width=box.w*S;c.height=(box.h+box.h*.35)*S;const x=c.getContext('2d');
+x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+x.drawImage(canvas,box.x,box.y,box.w,box.h+box.h*.35,0,0,c.width,c.height);
+try{const r=await Tesseract.recognize(c,'eng');
+const text=(r.data.text||'').toUpperCase();let type=null;
+if(/VOLT/.test(text))type='V';else if(/AMP/.test(text))type='A';
+else if(/\bV\b/.test(text))type='V';else if(/\bA\b/.test(text))type='A';
+let nums=[];
+(r.data.words||[]).forEach(w=>{const t=w.text.replace(/[^0-9.]/g,'');if(!t)return;
+const v=parseFloat(t);if(isNaN(v)||v>1000)return;
+nums.push({value:v,x:box.x+((w.bbox.x0+w.bbox.x1)/2)/S,
+y:box.y+((w.bbox.y0+w.bbox.y1)/2)/S});});
+nums=nums.filter((n,i)=>nums.findIndex(m=>m.value===n.value&&
+Math.hypot(m.x-n.x,m.y-n.y)<box.w*.15)===i);
+return{type,nums};}catch(e){return{type:null,nums:[]};}}
 function valueFromNumbers(needle,nums){
 if(!nums||nums.length<2)return null;
-let pts=nums.map(n=>({...n,
-angle:Math.atan2(n.x-needle.px,-(n.y-needle.py))*180/Math.PI}))
-.filter(n=>n.angle>-110&&n.angle<80)
-.sort((a,b)=>a.value-b.value);
+let pts=nums.map(n=>({...n,angle:Math.atan2(n.x-needle.px,-(n.y-needle.py))*180/Math.PI}))
+.filter(n=>n.angle>-110&&n.angle<80).sort((a,b)=>a.value-b.value);
 if(pts.length<2)return null;
-const max=Math.max(...pts.map(p=>p.value));
-const a=needle.angle;
-if(a<=pts[0].angle)return{value:pts[0].value,max,near:pts[0].value,pts};
-for(let i=1;i<pts.length;i++){
-if(a<=pts[i].angle){const p=pts[i-1],q=pts[i];
-const f=(a-p.angle)/((q.angle-p.angle)||1);
-return{value:p.value+f*(q.value-p.value),max,
-near:f<.5?p.value:q.value,pts};}}
-const last=pts[pts.length-1];
-return{value:last.value,max,near:last.value,pts};}
+const max=Math.max(...pts.map(p=>p.value)),a=needle.angle;
+if(a<=pts[0].angle)return{value:pts[0].value,max,near:pts[0].value};
+for(let i=1;i<pts.length;i++){if(a<=pts[i].angle){
+const p=pts[i-1],q=pts[i],f=(a-p.angle)/((q.angle-p.angle)||1);
+return{value:p.value+f*(q.value-p.value),max,near:f<.5?p.value:q.value};}}
+const last=pts[pts.length-1];return{value:last.value,max,near:last.value};}
 async function analyzeCanvas(canvas){
 const q=qualityOf(canvas),found=findMeters(canvas);
-if(found.error)return{ok:false,error:found.error,quality:q,confidence:0};
-if(found.meters.length<2)return{ok:false,meters:found.meters,quality:q,confidence:0,
-error:'दोनों मीटर नहीं मिले, '+found.meters.length+' मिला'};
+if(found.error)return{ok:false,quality:q.text,error:found.error,confidence:0};
+if(found.meters.length<2)return{ok:false,quality:q.text,confidence:0,meters:found.meters,
+error:'दोनों मीटर नहीं मिले, '+found.meters.length+' मिला। फोन थोड़ा पीछे या सीधा करो'};
 let infos=[];
-for(const box of found.meters){
-const t=await readMeterText(canvas,box);
+for(const box of found.meters){const t=await readMeterText(canvas,box);
 const needle=readNeedle(canvas,box);
-const val=valueFromNumbers(needle,t.nums);
-infos.push({box,type:t.type,nums:t.nums,needle,val});}
+infos.push({box,type:t.type,nums:t.nums,needle,val:valueFromNumbers(needle,t.nums)});}
 let v=infos.find(i=>i.type==='V'),a=infos.find(i=>i.type==='A');
-if(!v||!a||v===a)return{ok:false,meters:found.meters,infos,quality:q,confidence:0,
+if(!v||!a||v===a)return{ok:false,meters:found.meters,infos,quality:q.text,confidence:0,
 error:'V A अक्षर पक्का नहीं पढ़ा गया, फोटो पास से और सीधी लो'};
-if(!v.val||!a.val)return{ok:false,meters:found.meters,infos,quality:q,confidence:0,
+if(!v.val||!a.val)return{ok:false,meters:found.meters,infos,quality:q.text,confidence:0,
 error:'मीटर पर लिखे number साफ नहीं पढ़े गए, फोटो पास से लो'};
 const voltage=Math.round(v.val.value),amp=+a.val.value.toFixed(1);
 return{ok:true,meters:found.meters,infos,voltage,amp,
-vMaxScale:v.val.max,aMaxScale:a.val.max,
-vNear:v.val.near,aNear:a.val.near,
+vMaxScale:v.val.max,aMaxScale:a.val.max,vNear:v.val.near,aNear:a.val.near,
 light:voltage>v.val.max*.05,motor:amp>a.val.max*.03,
-confidence:Math.round((v.needle.confidence+a.needle.confidence)/2),quality:q};}
+confidence:Math.round((v.needle.confidence+a.needle.confidence)/2),
+quality:q.text+' | sui ke saamne V '+v.val.near+' / '+v.val.max+
+', A '+a.val.near+' / '+a.val.max};}
 function drawBoxes(canvas,res){const x=canvas.getContext('2d');
 x.lineWidth=4;x.font='bold 24px Arial';
 (res.infos||[]).forEach(i=>{const m=i.box;
 x.strokeStyle='#16a34a';x.strokeRect(m.x,m.y,m.w,m.h);
-x.fillStyle='#16a34a';x.fillText(i.type==='V'?'LIGHT V':i.type==='A'?'MOTOR A':'?',m.x+6,m.y+28);
+x.fillStyle='#16a34a';
+x.fillText(i.type==='V'?'LIGHT V':i.type==='A'?'MOTOR A':'?',m.x+6,m.y+28);
 x.strokeStyle='#d93636';x.beginPath();
 x.moveTo(i.needle.px,i.needle.py);x.lineTo(i.needle.tipX,i.needle.tipY);x.stroke();
-x.fillStyle='#d93636';x.beginPath();
-x.arc(i.needle.tipX,i.needle.tipY,8,0,7);x.fill();});}
+x.fillStyle='#d93636';x.beginPath();x.arc(i.needle.tipX,i.needle.tipY,8,0,7);x.fill();});}
 async function runTests(){const files=[...$('testFiles').files];
-if(!files.length)return alert('फोटो चुनो');
+if(!files.length){alert('पहले फोटो चुनो');return;}
 $('testResults').innerHTML='';let ok=0;
 for(const f of files){const img=new Image();img.src=URL.createObjectURL(f);
-await img.decode();const canvas=imgToCanvas(img);
-const res=await analyzeCanvas(canvas);drawBoxes(canvas,res);
-if(res.ok)ok++;
+await img.decode();const canvas=imgToCanvas(img,1000);
+const res=await analyzeCanvas(canvas);drawBoxes(canvas,res);if(res.ok)ok++;
 const div=document.createElement('div');div.className='result';
 div.innerHTML='<img src="'+canvas.toDataURL('image/jpeg',.8)+'"><br>'+
-(res.ok?
-'⚡ Voltage: <b>'+res.voltage+' / '+res.vMaxScale+' V</b> (sui ke saamne '+res.vNear+')<br>'+
+(res.ok?('⚡ Voltage: <b>'+res.voltage+' / '+res.vMaxScale+' V</b> (sui ke saamne '+res.vNear+')<br>'+
 '🔌 Ampere: <b>'+res.amp+' / '+res.aMaxScale+' A</b> (sui ke saamne '+res.aNear+')<br>'+
 '💡 Light: <b>'+(res.light?'चालू':'बंद')+'</b> | Motor: <b>'+(res.motor?'चालू':'बंद')+'</b><br>'+
-'पक्का: '+res.confidence+'%<br>'+res.quality
-:'❌ '+res.error+'<br>'+res.quality);
+'पक्का: '+res.confidence+'%<br>'+res.quality)
+:('❌ '+res.error+'<br>'+res.quality));
 $('testResults').appendChild(div);}
-$('testSummary').textContent=files.length+' में से '+ok+' पक्की पढ़ी गई';}
+$('testSummary').textContent=files.length+' में से '+ok+' फोटो पक्की पढ़ी गई';}
 async function startCamera(){try{await navigator.wakeLock.request('screen');}catch(e){}
-try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
 $('cam').srcObject=stream;window.camReady=true;
-$('camStatus').textContent='🟢 हर 30 सेकंड जाँच, हर 5 मिनट फोटो';
-capturePhoto(true);clearInterval(camTimer);let n=0;
-camTimer=setInterval(()=>{n++;capturePhoto(n%10===0);},30000);
-}catch(e){alert('कैमरा नहीं चला: '+e.message);}}
+$('camStatus').textContent='🟢 चालू है, हर 30 सेकंड जाँच, हर 5 मिनट फोटो';
+capturePhoto(true);clearInterval(camTimer);let count=0;
+camTimer=setInterval(()=>{count++;capturePhoto(count%10===0);},30000);
+}catch(e){alert('कैमरा चालू नहीं हुआ: '+e.message);}}
 async function setTorch(on){try{await stream.getVideoTracks()[0]
 .applyConstraints({advanced:[{torch:on}]});return true;}catch(e){return false;}}
 function nightOn(){$('night').style.display='block';}
@@ -331,58 +376,62 @@ async function capturePhoto(sendPic){const v=$('cam');if(!v.videoWidth)return;
 let torchOk=true;
 if($('flashOn').checked){torchOk=await setTorch(true);
 await new Promise(r=>setTimeout(r,700));}
-const c=$('work'),s=Math.min(1000/v.videoWidth,1);
-c.width=v.videoWidth*s;c.height=v.videoHeight*s;
+const c=$('work'),scale=Math.min(1000/v.videoWidth,1);
+c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);
 c.getContext('2d').drawImage(v,0,0,c.width,c.height);
 if($('flashOn').checked)await setTorch(false);
-const res=await analyzeCanvas(c);
-let battery=null;try{battery=Math.round((await navigator.getBattery()).level*100);}catch(e){}
+const res=await analyzeCanvas(c);let battery=null;
+try{battery=Math.round((await navigator.getBattery()).level*100);}catch(e){}
 let motor=res.motor;
 if(soundOn&&learnedSound&&soundLevel!==null&&res.light){
 const sm=soundLevel>learnedSound*.55;
 if(motor!==null&&motor!==undefined&&motor!==sm)
-res.quality+=' | ⚠️ सुई और आवाज़ अलग हैं, जा के देखो';else motor=sm;}
+res.quality+=' | ⚠️ सुई और आवाज़ अलग बोल रहे हैं, जा के देखो';else motor=sm;}
 const data={voltage:res.voltage??null,amp:res.amp??null,
 vMaxScale:res.vMaxScale??null,aMaxScale:res.aMaxScale??null,
-light:res.light??null,motor:motor??null,battery,
-confidence:res.confidence||0,
+light:res.light??null,motor:motor??null,battery,confidence:res.confidence||0,
 quality:(res.error||res.quality||'')+
 ($('flashOn').checked&&!torchOk?' | इस फोन में Flash नहीं चल रहा':''),
 time:new Date().toLocaleString('hi-IN'),ts:Date.now()};
 if(sendPic)data.photo=c.toDataURL('image/jpeg',.62);
 else if(latestData&&latestData.photo)data.photo=latestData.photo;
 $('camStatus').textContent='🟢 '+new Date().toLocaleTimeString('hi-IN')+' | '+
-(res.ok?'Voltage '+res.voltage+'/'+res.vMaxScale+' V, Ampere '+res.amp+'/'+res.aMaxScale+' A':res.error);
-if(res.ok&&!window.spoke){window.spoke=true;
-const u=new SpeechSynthesisUtterance('दोनों मीटर मिल गए, फोन बाँध दो');
-u.lang='hi-IN';speechSynthesis.speak(u);}
+(res.ok?('Voltage '+res.voltage+'/'+res.vMaxScale+' V, Ampere '+res.amp+'/'+res.aMaxScale+' A'):res.error);
+if(res.ok&&!window.meterSpoke){window.meterSpoke=true;
+try{const s=new SpeechSynthesisUtterance('दोनों मीटर मिल गए, फोन बाँध दो');
+s.lang='hi-IN';speechSynthesis.speak(s);}catch(e){}}
 sendData(data);}
-async function sendData(data){try{
-await db.ref('devices/'+localStorage.getItem('khetId')+'/latest').set(data);
+async function sendData(data){const id=localStorage.getItem('khetId');
+try{await db.ref('devices/'+id+'/latest').set(data);
 const old=JSON.parse(localStorage.getItem('lastSent')||'null');
 if(!old||old.light!==data.light||old.motor!==data.motor){
-await db.ref('devices/'+localStorage.getItem('khetId')+'/history').push({
+await db.ref('devices/'+id+'/history').push({
 message:(data.light?'⚡ लाइट चालू':'🔴 लाइट बंद')+' | '+(data.motor?'Motor चालू':'Motor बंद'),
 time:data.time,ts:data.ts,light:data.light,motor:data.motor});
 localStorage.setItem('lastSent',JSON.stringify(data));}
-}catch(e){pending=data;$('camStatus').textContent='⚠️ Net नहीं है, जानकारी रुकी है';}}
+}catch(e){pending=data;
+$('camStatus').textContent='⚠️ Net नहीं है, जानकारी रुकी है, net आते ही जाएगी';}}
 async function startMic(){if(analyser)return true;
 try{const s=await navigator.mediaDevices.getUserMedia({audio:true});
-const ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=512;
-ctx.createMediaStreamSource(s).connect(analyser);
+audioCtx=new AudioContext();analyser=audioCtx.createAnalyser();analyser.fftSize=512;
+audioCtx.createMediaStreamSource(s).connect(analyser);
 const buf=new Uint8Array(analyser.frequencyBinCount);
 setInterval(()=>{analyser.getByteFrequencyData(buf);
 soundLevel=Math.round(buf.reduce((a,b)=>a+b,0)/buf.length);
-if(soundOn)$('soundStatus').textContent='🎤 आवाज़ '+soundLevel+' | सीखा '+learnedSound;},1000);
-return true;}catch(e){alert('Mic नहीं चला');return false;}}
+if(soundOn)$('soundStatus').textContent='🎤 आवाज़ का स्तर '+soundLevel+' | सीखा हुआ '+learnedSound;},1000);
+return true;}catch(e){alert('Mic नहीं चला: '+e.message);return false;}}
 async function learnSound(){if(!await startMic())return;
-alert('Motor चालू रखो, 5 सेकंड सीख रहा हूँ');
+alert('Motor चालू रखो, 5 सेकंड आवाज़ सीख रहा हूँ');
 await new Promise(r=>setTimeout(r,5000));
 learnedSound=soundLevel||0;localStorage.setItem('learnedSound',learnedSound);
-$('soundStatus').textContent='✅ आवाज़ सीख ली '+learnedSound;}
-async function toggleSound(){if(!soundOn&&!learnedSound)return alert('पहले आवाज़ सिखाओ');
+$('soundStatus').textContent='✅ आवाज़ सीख ली, स्तर '+learnedSound;}
+async function toggleSound(){
+if(!soundOn&&!learnedSound){alert('पहले motor चालू करके आवाज़ सिखाओ');return;}
 if(!await startMic())return;soundOn=!soundOn;
-$('soundBtn').textContent=soundOn?'🎤 आवाज़ जाँच बंद करो':'🎤 आवाज़ जाँच चालू करो';}
+$('soundBtn').textContent=soundOn?'🎤 आवाज़ वाली जाँच बंद करो':'🎤 आवाज़ वाली जाँच चालू करो';
+$('soundStatus').textContent=soundOn?'आवाज़ वाली जाँच चालू है':'आवाज़ वाली जाँच बंद है';}
 window.addEventListener('load',()=>{loadSettings();
-localStorage.getItem('khetId')?startApp():showPage('setupPage',null);});
-</script></body></html>
+if(localStorage.getItem('khetId'))startApp();else showPage('setupPage',null);});
+</script>
+</body>
+</html>
