@@ -1,811 +1,1248 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#090817">
-<title>KhetGuard | Smart Farm Monitor</title>
-
+<meta name="theme-color" content="#100d2b">
+<meta name="description" content="Khet Guard - खेत और ट्यूबवेल निगरानी">
+<title>Khet Guard</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Khet%20Guard%22%2C%22short_name%22%3A%22KhetGuard%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%7D">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://unpkg.com/html5-qrcode" defer></script>
 
 <style>
 :root{
- --bg:#090817;--panel:#17152b;--panel2:#211d3b;
- --purple:#9b7bff;--blue:#49a0ff;--pink:#e879f9;
- --green:#35d49a;--red:#ff647c;--yellow:#ffd166;
- --text:#f5f2ff;--muted:#aaa5c5;
+--bg:#09091c;--bg2:#17133a;--glass:rgba(255,255,255,.095);
+--line:rgba(255,255,255,.16);--txt:#f8f7ff;--muted:#b9b6d2;
+--purple:#8b6cff;--green:#54e2a0;--red:#ff667f;
+--orange:#ffbd78;--shadow:0 18px 55px rgba(0,0,0,.28)
 }
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
 body{
- background:radial-gradient(circle at 15% 5%,#28204c 0,transparent 35%),
- radial-gradient(circle at 90% 90%,#172b4c 0,transparent 35%),var(--bg);
- color:var(--text);font-family:Arial,sans-serif;min-height:100vh;
+margin:0;min-height:100vh;color:var(--txt);
+font-family:Arial,sans-serif;
+background:radial-gradient(ellipse at 15% 0%,#51428e 0,transparent 38%),
+radial-gradient(ellipse at 90% 30%,#34265f 0,transparent 35%),
+linear-gradient(145deg,#09091b,#171039 58%,#09091c);
+padding-bottom:96px
 }
 button,input,select{font:inherit}
-button{cursor:pointer;border:0}
-.app{max-width:540px;margin:auto;padding:17px 15px 35px}
-header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 22px}
-.logo{display:flex;align-items:center;gap:11px}
-.logoIcon{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#9b7bff,#49a0ff);display:grid;place-items:center;font-size:23px;box-shadow:0 5px 25px #8064ff55}
-.logo h1{font-size:21px;letter-spacing:.3px}
-.logo small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
-.statusPill{font-size:11px;padding:8px 11px;border-radius:30px;background:#ffffff12;color:var(--muted)}
-.card{background:linear-gradient(145deg,#211d3be8,#141327ed);border:1px solid #ffffff15;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 12px 35px #0003;backdrop-filter:blur(14px)}
-h2{font-size:18px;margin-bottom:8px}
-h3{font-size:14px;margin-bottom:12px}
-.sub{font-size:12px;color:var(--muted);line-height:1.6}
-.field{margin:13px 0}
-.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}
-.field input,.field select{width:100%;padding:14px;border-radius:13px;border:1px solid #ffffff20;background:#0e0c20;color:white;outline:none}
-.btn{padding:13px 16px;border-radius:13px;background:linear-gradient(110deg,#8c69f7,#4c9cff);color:white;font-weight:700;width:100%;box-shadow:0 7px 20px #7858e944}
-.btn.secondary{background:#ffffff12;box-shadow:none;border:1px solid #ffffff18}
-.btn.danger{background:#a82d4b}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.row{display:flex;gap:10px}
-.row>*{flex:1}
+button{cursor:pointer;border:0;color:#fff;font-weight:700}
+.app{max-width:720px;margin:auto;padding:14px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:13px 5px 18px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{
+width:44px;height:44px;border-radius:15px;
+background:linear-gradient(145deg,#b9a6ff,#6548d8);
+display:grid;place-items:center;box-shadow:0 0 25px #9475ff88;font-size:23px
+}
+.brand h1{font-size:22px;margin:0}
+.brand p{font-size:12px;color:var(--muted);margin:4px 0 0}
+.pill{padding:8px 12px;border:1px solid var(--line);border-radius:30px;background:var(--glass);font-size:12px;color:var(--muted)}
+.screen{display:none;animation:rise .35s ease}
+.screen.active{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hero{
+border:1px solid var(--line);
+background:linear-gradient(135deg,rgba(167,143,255,.25),rgba(255,255,255,.055));
+border-radius:28px;padding:23px;box-shadow:var(--shadow);position:relative;overflow:hidden
+}
+.hero:after{
+content:"";position:absolute;width:190px;height:190px;border-radius:50%;
+right:-75px;top:-95px;background:#9a7cff44;filter:blur(5px)
+}
+.eyebrow{color:#d4caff;font-size:13px;letter-spacing:.5px}
+.hero h2{font-size:29px;line-height:1.18;margin:9px 0}
+.hero p{color:var(--muted);line-height:1.5;margin:8px 0 0}
+.card{
+margin-top:14px;padding:18px;border-radius:23px;border:1px solid var(--line);
+background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.045));
+backdrop-filter:blur(18px);box-shadow:0 12px 35px rgba(0,0,0,.16)
+}
+.card h3{margin:0 0 14px;font-size:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.stat{padding:15px;border-radius:18px;background:rgba(8,8,28,.35);border:1px solid rgba(255,255,255,.09);min-height:105px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:25px;font-weight:800;margin-top:10px;letter-spacing:-.5px}
+.stat .hint{font-size:11px;color:var(--muted);margin-top:5px}
+.green{color:var(--green)}.red{color:var(--red)}.purple{color:#c8baff}
+.muted{color:var(--muted)}
+.btn{
+width:100%;padding:15px 18px;border-radius:17px;
+background:linear-gradient(110deg,#7960ed,#b29aff);
+box-shadow:0 8px 22px #7758e455;color:#fff;margin-top:10px;transition:.16s
+}
+.btn:active{transform:scale(.975);filter:brightness(1.15)}
+.btn.secondary{background:rgba(255,255,255,.10);border:1px solid var(--line);box-shadow:none}
+.btn.greenbtn{background:linear-gradient(110deg,#168b61,#4bd99c);color:#061d16}
+.btn.orange{background:linear-gradient(110deg,#9b76ff,#ffb56e);color:#17102c}
+.btn.small{padding:10px 12px;font-size:13px;border-radius:12px}
+.field{margin:12px 0}
+.field label{display:block;font-size:13px;color:#e4e0f7;margin-bottom:7px}
+.field input,.field select,.field textarea{
+width:100%;padding:14px 13px;border-radius:14px;
+border:1px solid var(--line);background:rgba(8,8,28,.45);
+color:#fff;outline:none
+}
+.field input::placeholder{color:#8e89a9}
+.field select option{background:#17133a}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1;min-width:0}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.nav{
+position:fixed;z-index:20;bottom:10px;left:50%;transform:translateX(-50%);
+width:min(680px,calc(100% - 22px));padding:8px;display:none;
+grid-template-columns:repeat(5,1fr);gap:5px;border-radius:23px;
+border:1px solid rgba(255,255,255,.2);background:rgba(27,23,58,.86);
+backdrop-filter:blur(20px);box-shadow:0 12px 35px #0008
+}
+.nav button{background:transparent;border-radius:15px;padding:9px 2px;color:#aaa6c4;font-size:10px}
+.nav button span{display:block;font-size:19px;margin-bottom:3px}
+.nav button.active{color:#fff;background:linear-gradient(145deg,#8a70ff66,#c2a7ff22)}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:20px 3px 8px}
+.section-title h3{margin:0;font-size:17px}
+.statusline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#777}
+.dot.on{background:var(--green);box-shadow:0 0 12px var(--green)}
+.photo{width:100%;max-height:300px;object-fit:contain;background:#070715;border-radius:16px;margin-top:10px}
+.video-wrap{position:relative;overflow:hidden;border-radius:18px;background:#03030a}
+.video-wrap video{width:100%;display:block;max-height:340px;object-fit:cover}
+.guide{position:absolute;left:13%;right:13%;top:19%;bottom:19%;border:2px dashed #d4c4ff;border-radius:13px;box-shadow:0 0 0 999px #0003;pointer-events:none}
+.guide.good{border-color:#54e2a0;box-shadow:0 0 18px #54e2a0}
+.guide-label{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:12px;text-shadow:0 2px 5px #000}
+.switchrow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff12;gap:12px}
+.switchrow:last-child{border:0}
+.switch{width:48px;height:27px;border-radius:20px;background:#514d68;padding:3px;flex:none}
+.switch i{display:block;width:21px;height:21px;background:#fff;border-radius:50%;transition:.2s}
+.switch.on{background:#5cce9a}
+.switch.on i{transform:translateX(21px)}
+.alarmbox{padding:13px;border:1px solid #ffffff16;background:#0b0a21aa;border-radius:16px;margin:10px 0}
+.alarmbox h4{margin:0;font-size:15px}
+.alarmbox .field{margin:9px 0}
+.history{padding:12px 0;border-bottom:1px solid #ffffff14;font-size:13px;line-height:1.5}
+.history:last-child{border:0}
+.history b{color:#fff}
+.toast{
+position:fixed;z-index:50;left:50%;bottom:95px;transform:translate(-50%,20px);
+opacity:0;pointer-events:none;background:#f3edff;color:#1a123b;padding:12px 17px;
+border-radius:14px;box-shadow:var(--shadow);font-weight:700;font-size:13px;
+transition:.25s;max-width:90%;text-align:center
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{
+display:none;position:fixed;z-index:60;inset:0;background:#050411d9;
+backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:18px
+}
+.modal.show{display:flex}
+.modalbox{
+width:min(440px,100%);background:linear-gradient(145deg,#2c2458,#100d27);
+border:1px solid #ffffff33;border-radius:26px;padding:25px;text-align:center;
+box-shadow:0 0 60px #8c6cff55
+}
+.modalbox h2{font-size:28px;margin:5px 0 20px}
+.bigicon{font-size:42px;margin-bottom:10px}
 .hidden{display:none!important}
-.metricGrid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-.metric{background:#ffffff09;border:1px solid #ffffff12;border-radius:17px;padding:15px}
-.metric .label{font-size:11px;color:var(--muted)}
-.metric .value{font-size:21px;font-weight:700;margin-top:9px}
-.metric .hint{font-size:10px;color:var(--muted);margin-top:5px}
-.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}
-.sectionTitle{display:flex;justify-content:space-between;align-items:center;margin:21px 2px 12px}
-.sectionTitle h2{font-size:16px;margin:0}
-video{width:100%;border-radius:16px;background:#05040d;max-height:300px;object-fit:cover}
-.photo{width:100%;border-radius:14px;margin-top:10px}
-.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:16px 0}
-.nav button{padding:12px 3px;border-radius:13px;background:#ffffff0c;color:var(--muted);font-size:11px}
-.nav button.active{background:#8c69f733;color:white;border:1px solid #9b7bff66}
-.event{padding:12px;border-bottom:1px solid #ffffff12;font-size:12px;line-height:1.5}
-.event:last-child{border:0}
-.badge{font-size:10px;padding:5px 8px;border-radius:20px;background:#ffffff14;color:var(--muted)}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#292442;border:1px solid #ffffff22;border-radius:13px;padding:12px 17px;font-size:12px;z-index:99;display:none;max-width:90%;text-align:center}
-#setupPage{padding-top:35px}
-#setupPage .card{margin-top:25px}
-#reader{width:100%;margin-top:12px}
-hr{border:0;border-top:1px solid #ffffff14;margin:14px 0}
-@media(min-width:500px){.app{padding-top:25px}}
+#qrBox{display:flex;justify-content:center;padding:15px;background:#fff;border-radius:14px;width:max-content;margin:12px auto}
+#qrReader{width:100%;max-width:360px;margin:10px auto}
+.welcome{
+position:fixed;inset:0;z-index:100;
+background:radial-gradient(circle at 50% 35%,#5a4a9b,#100d2b 62%);
+display:flex;align-items:center;justify-content:center;flex-direction:column;
+animation:welcomeOut .5s ease 2.2s forwards
+}
+.welcome .wlogo{font-size:56px;animation:float 1.4s ease-in-out infinite}
+.welcome h1{font-size:30px;letter-spacing:1px;margin:12px}
+.welcome p{color:#d5caff}
+@keyframes float{50%{transform:translateY(-9px)}}
+@keyframes welcomeOut{to{opacity:0;visibility:hidden}}
+.alarm-screen{font-size:14px}
+.footer-note{text-align:center;color:#8d89a8;font-size:11px;padding:18px 5px}
+.cal-preview{width:100%;max-height:330px;object-fit:contain;background:#050515;border-radius:14px}
+.result-box{background:#08071c;border:1px solid #ffffff20;padding:14px;border-radius:15px;margin-top:10px}
+.result-number{font-size:27px;font-weight:800;color:var(--green)}
+@media(min-width:600px){.app{padding:20px}.hero h2{font-size:34px}.stat .v{font-size:30px}}
 </style>
 </head>
-
 <body>
-<div class="app">
 
-<header>
- <div class="logo">
-  <div class="logoIcon">🌾</div>
-  <div><h1>KhetGuard</h1><small>SMART FARM MONITORING</small></div>
- </div>
- <div class="statusPill" id="connectionStatus">● Connecting</div>
+<div class="welcome" id="welcome">
+<div class="wlogo">🌱</div>
+<h1>नमस्ते</h1>
+<p>खेत गार्ड में आपका स्वागत है</p>
+</div>
+
+<div class="app">
+<header class="top">
+<div class="brand">
+<div class="logo">🌱</div>
+<div><h1>खेत गार्ड</h1><p id="subTitle">आपके खेत की निगरानी</p></div>
+</div>
+<div class="pill" id="rolePill">सेटअप</div>
 </header>
 
-<section id="setupPage">
- <div class="card">
-  <h2>खेत गार्ड में आपका स्वागत है</h2>
-  <p class="sub">अपने खेत और मोटर की निगरानी के लिए अपना फोन सेटअप करें।</p>
-
-  <div class="field">
-   <label>आपका नाम</label>
-   <input id="userName" placeholder="अपना नाम लिखें">
-  </div>
-
-  <div class="field">
-   <label>Khet ID</label>
-   <input id="khetId" placeholder="जैसे KHET01">
-  </div>
-
-  <div class="field">
-   <label>फोन का प्रकार</label>
-   <select id="phoneMode">
-    <option value="field">Field Phone (मोटर के पास)</option>
-    <option value="home">Home Phone (घर पर)</option>
-   </select>
-  </div>
-
-  <button class="btn" onclick="startSetup()">शुरू करें →</button>
-  <p class="sub" style="margin-top:12px">दोनों फोन में एक ही Khet ID इस्तेमाल करें।</p>
- </div>
+<section class="screen active" id="setupScreen">
+<div class="hero">
+<div class="eyebrow">आपका खेत, आपकी नज़र</div>
+<h2>खेत की खबर<br>अब घर बैठे</h2>
+<p>पहले अपना नाम लिखें और चुनें कि यह कौन-सा फोन है।</p>
+</div>
+<div class="card">
+<h3>शुरुआती सेटअप</h3>
+<div class="field">
+<label>किसान का नाम</label>
+<input id="setupName" placeholder="अपना नाम लिखें" maxlength="40">
+</div>
+<div class="field">
+<label>यह कौन-सा फोन है?</label>
+<select id="setupRole" onchange="roleChanged()">
+<option value="field">🌾 खेत वाला फोन</option>
+<option value="home">🏠 घर वाला फोन</option>
+</select>
+</div>
+<div id="homeJoin" class="hidden">
+<div class="field"><label>खेत ID लिखें</label><input id="joinId" placeholder="दूसरे फोन की Khet ID"></div>
+<button class="btn secondary" onclick="startQrScan()">▦ QR Code स्कैन करें</button>
+<div id="qrReader"></div>
+</div>
+<div id="fieldCreate"><p class="note">खेत वाले फोन के लिए लंबी Khet ID अपने आप बनेगी। इसे घर वाले फोन से जोड़ेंगे।</p></div>
+<button class="btn" onclick="finishSetup()">आगे बढ़ें ➜</button>
+</div>
+<div class="footer-note">Khet Guard • खेत की निगरानी आसान बनाएँ</div>
 </section>
 
-<section id="mainPage" class="hidden">
- <div class="card">
-  <div class="row" style="align-items:center">
-   <div><h2 id="welcomeName">नमस्ते</h2><p class="sub">आपका खेत निगरानी पैनल</p></div>
-   <div style="text-align:right"><span class="badge" id="modeBadge">FIELD</span><p class="sub" id="displayKhetId" style="margin-top:7px"></p></div>
-  </div>
- </div>
+<section class="screen" id="homeScreen">
+<div class="hero">
+<div class="eyebrow" id="welcomeName">नमस्ते किसान जी</div>
+<h2 id="heroStatus">खेत से जानकारी का इंतज़ार है</h2>
+<p id="lastUpdate">अभी तक कोई नया अपडेट नहीं आया।</p>
+</div>
+<div class="section-title">
+<h3>आज की स्थिति</h3>
+<div class="statusline"><i class="dot" id="liveDot"></i><span id="connectionText">कनेक्शन जाँच रहे हैं</span></div>
+</div>
+<div class="grid">
+<div class="stat"><div class="k">⚡ बिजली</div><div class="v" id="lightValue">--</div><div class="hint" id="lightHint">जानकारी नहीं</div></div>
+<div class="stat"><div class="k">〰 Voltage</div><div class="v" id="voltageValue">-- V</div><div class="hint">मीटर से मिली रीडिंग</div></div>
+<div class="stat"><div class="k">⚙ Motor</div><div class="v" id="motorValue">--</div><div class="hint" id="motorHint">जानकारी नहीं</div></div>
+<div class="stat"><div class="k">🔋 खेत फोन Battery</div><div class="v" id="batteryValue">--%</div><div class="hint">आखिरी मिली जानकारी</div></div>
+</div>
+<div class="card">
+<div class="row">
+<div><h3 style="margin-bottom:4px">मीटर रीडिंग</h3><div class="note">Digital / Analog मीटर</div></div>
+<div class="pill" id="meterTypePill">मीटर सेट नहीं</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="stat"><div class="k">Voltage</div><div class="v" id="homeVoltage">--</div></div>
+<div class="stat"><div class="k">Ampere</div><div class="v" id="homeAmpere">--</div></div>
+</div>
+<div class="stat" style="margin-top:10px">
+<div class="k">मीटर की Reading / Unit</div>
+<div class="v" id="unitValue">--</div>
+<div class="hint" id="readingHint">रीडिंग का इंतज़ार है</div>
+</div>
+<button class="btn orange" onclick="requestLatestPhoto()">📷 ताज़ा Photo मंगवाएँ</button>
+<p class="note" id="photoRequestText">Photo मंगवाने के बीच कम से कम 30 सेकंड का अंतर रहेगा।</p>
+</div>
+<div class="card">
+<h3>आखिरी Photo</h3>
+<img id="latestPhoto" class="photo hidden" alt="मीटर की आखिरी तस्वीर">
+<p class="note" id="photoEmpty">अभी कोई Photo नहीं मिली।</p>
+</div>
+</section>
 
- <div class="nav">
-  <button class="active" onclick="showTab('dashboard',this)">⌂<br>होम</button>
-  <button onclick="showTab('camera',this)">▣<br>कैमरा</button>
-  <button onclick="showTab('history',this)">◷<br>हिस्ट्री</button>
-  <button onclick="showTab('settings',this)">⚙<br>सेटिंग</button>
- </div>
+<section class="screen" id="cameraScreen">
+<div class="hero">
+<div class="eyebrow">खेत वाले फोन का सेटअप</div>
+<h2>मीटर को सही जगह रखें</h2>
+<p>मीटर को स्क्रीन के गाइड बॉक्स के अंदर रखें। फोन सीधा और स्थिर रखें।</p>
+</div>
+<div class="card">
+<h3>मीटर का प्रकार</h3>
+<div class="field">
+<select id="meterType" onchange="saveMeterType()">
+<option value="digital">डिजिटल मीटर</option>
+<option value="analog">सुई वाला मीटर</option>
+<option value="both">दोनों प्रकार</option>
+</select>
+</div>
+<div class="video-wrap">
+<video id="cameraVideo" autoplay muted playsinline></video>
+<div class="guide" id="cameraGuide"></div>
+<div class="guide-label" id="guideText">मीटर को बॉक्स के अंदर रखें</div>
+</div>
+<button class="btn greenbtn" onclick="startCamera()">▶ Camera चालू करें</button>
+<button class="btn secondary" onclick="stopCamera()">Camera बंद करें</button>
+<div class="field">
+<label>Gallery से Photo चुनें</label>
+<input type="file" id="galleryInput" accept="image/*" onchange="testGalleryPhoto(event)">
+</div>
+<div class="card" style="margin:12px 0 0;padding:14px">
+<h3>मीटर की सीमा</h3>
+<div class="row">
+<div class="field"><label>कम Voltage सीमा</label><input id="minVoltage" type="number" value="180"></div>
+<div class="field"><label>ज्यादा Voltage सीमा</label><input id="maxVoltage" type="number" value="250"></div>
+</div>
+<button class="btn small" onclick="saveThresholds()">सीमा सुरक्षित करें</button>
+</div>
+</div>
 
- <div id="dashboardTab">
-  <div class="sectionTitle"><h2>Live खेत स्थिति</h2><span class="badge" id="lastUpdated">अभी तक डेटा नहीं</span></div>
-  <div class="metricGrid">
-   <div class="metric"><div class="label">बिजली की स्थिति</div><div class="value" id="lightValue">Unknown</div><div class="hint">कैमरा निरीक्षण</div></div>
-   <div class="metric"><div class="label">मोटर की स्थिति</div><div class="value" id="motorValue">Unknown</div><div class="hint">पुष्टि आवश्यक</div></div>
-   <div class="metric"><div class="label">वोल्टेज</div><div class="value" id="voltageValue">-- V</div><div class="hint">मीटर रीडिंग</div></div>
-   <div class="metric"><div class="label">एम्पियर</div><div class="value" id="ampereValue">-- A</div><div class="hint">मीटर रीडिंग</div></div>
-   <div class="metric"><div class="label">यूनिट रीडिंग</div><div class="value" id="unitValue">--</div><div class="hint">OCR रीडिंग</div></div>
-   <div class="metric"><div class="label">Field Phone</div><div class="value" id="fieldStatus">Offline</div><div class="hint">कनेक्शन स्थिति</div></div>
-  </div>
+<div class="card">
+<h3>Analog Meter Calibration</h3>
+<p class="note">हर अलग मीटर की Scale अलग हो सकती है। पहली बार उसके डायल का केंद्र, शुरुआती और आखिरी कोण तथा Scale के नंबर जाँचकर सुरक्षित करें। उसके बाद फोटो में सुई की स्थिति पढ़ने की कोशिश होगी।</p>
 
-  <div class="sectionTitle"><h2>आखिरी फोटो</h2></div>
-  <div class="card" id="latestPhotoBox"><p class="sub">अभी कोई फोटो प्राप्त नहीं हुई।</p></div>
-  <button class="btn" onclick="requestPhoto()">Field Phone से फोटो मंगाएँ</button>
- </div>
+<div class="field">
+<label>किस मीटर की Calibration?</label>
+<select id="calType" onchange="loadCalibration()">
+<option value="voltage">Voltage Meter (V)</option>
+<option value="ampere">Ampere Meter (A)</option>
+</select>
+</div>
+<div class="field">
+<label>मीटर की साफ Photo चुनें</label>
+<input id="calPhoto" type="file" accept="image/*" onchange="loadCalibrationImage(event)">
+</div>
+<canvas id="calCanvas" class="cal-preview"></canvas>
 
- <div id="cameraTab" class="hidden">
-  <div class="card">
-   <h2>Field Camera</h2>
-   <p class="sub">फोन को मीटर और इंडिकेटर की ओर स्थिर रखें।</p>
-   <video id="cameraVideo" autoplay muted playsinline></video>
-   <canvas id="captureCanvas" class="hidden"></canvas>
-   <div class="row" style="margin-top:12px">
-    <button class="btn" onclick="startCamera()">कैमरा चालू</button>
-    <button class="btn secondary" onclick="stopCamera()">बंद करें</button>
-   </div>
-   <button class="btn secondary" style="margin-top:9px" onclick="captureNow()">अभी फोटो लें</button>
-   <p class="sub" id="cameraMessage" style="margin-top:10px">कैमरा बंद है।</p>
-  </div>
-  <div class="card">
-   <h3>मीटर रीडिंग</h3>
-   <p class="sub">OCR से मिली रीडिंग अनुमानित हो सकती है। सही मान की पुष्टि मीटर से करें।</p>
-   <div class="field"><label>वोल्टेज (V)</label><input id="manualVoltage" type="number" placeholder="जैसे 220"></div>
-   <div class="field"><label>एम्पियर (A)</label><input id="manualAmpere" type="number" placeholder="जैसे 5.2"></div>
-   <div class="field"><label>यूनिट</label><input id="manualUnit" type="number" placeholder="मीटर की यूनिट"></div>
-   <button class="btn" onclick="saveManualReading()">रीडिंग सेव करें</button>
-  </div>
- </div>
+<div class="row">
+<div class="field"><label>Scale का न्यूनतम नंबर</label><input id="calMin" type="number" value="0" step="any"></div>
+<div class="field"><label>Scale का अधिकतम नंबर</label><input id="calMax" type="number" value="300" step="any"></div>
+</div>
+<div class="row">
+<div class="field"><label>सुई का शुरुआती कोण (°)</label><input id="calStart" type="number" value="180" step="any"></div>
+<div class="field"><label>सुई का अंतिम कोण (°)</label><input id="calEnd" type="number" value="0" step="any"></div>
+</div>
+<div class="row">
+<div class="field"><label>सुई के केंद्र X (%)</label><input id="calX" type="number" value="50" min="0" max="100"></div>
+<div class="field"><label>सुई के केंद्र Y (%)</label><input id="calY" type="number" value="75" min="0" max="100"></div>
+</div>
+<p class="note">कोण फोटो के अंदर सुई के घूमने वाले केंद्र से मापे जाते हैं। 0° दाईं ओर, 90° नीचे, 180° बाईं ओर और 270° ऊपर है।</p>
+<button class="btn secondary" onclick="suggestScale()">फोटो से Scale नंबर पढ़ने का सुझाव</button>
+<button class="btn" onclick="saveCalibration()">Calibration सुरक्षित करें</button>
+<button class="btn orange" onclick="analyzeCalibrationImage()">इस Photo की सुई पढ़ें</button>
+<div class="result-box">
+<div class="note">मीटर की जाँची गई Reading</div>
+<div class="result-number" id="calResult">--</div>
+<div class="note" id="calStatus">पहले साफ Photo चुनें।</div>
+</div>
+</div>
 
- <div id="historyTab" class="hidden">
-  <div class="card">
-   <h2>रिकॉर्ड और हिस्ट्री</h2>
-   <p class="sub">इस Khet ID से जुड़े हाल के रिकॉर्ड।</p>
-   <div id="historyList"><p class="sub">रिकॉर्ड लोड हो रहे हैं...</p></div>
-  </div>
- </div>
+<div class="card">
+<h3>फोन की स्थिति</h3>
+<p class="note">Camera चालू रहने पर ऐप हर 30 सेकंड में Reading जाँचने और हर 5 मिनट में Photo भेजने की कोशिश करेगा। फोन लॉक होने या Android द्वारा ऐप रोकने पर यह रुक सकता है।</p>
+<p class="note" id="cameraStatus">Camera अभी बंद है।</p>
+</div>
+</section>
 
- <div id="settingsTab" class="hidden">
-  <div class="card">
-   <h2>सेटिंग</h2>
-   <div class="field"><label>नाम</label><input id="settingName"></div>
-   <div class="field"><label>Khet ID</label><input id="settingKhetId"></div>
-   <div class="field"><label>फोन मोड</label>
-    <select id="settingMode"><option value="field">Field Phone</option><option value="home">Home Phone</option></select>
-   </div>
-   <button class="btn" onclick="saveSettings()">सेटिंग सेव करें</button>
-   <hr>
-   <h3>अलार्म</h3>
-   <label class="sub"><input type="checkbox" id="alarmLight" checked> बिजली की स्थिति बदलने पर</label><br><br>
-   <label class="sub"><input type="checkbox" id="alarmOffline" checked> Field Phone ऑफलाइन होने पर</label><br><br>
-   <button class="btn secondary" onclick="testAlarm()">अलार्म टेस्ट करें</button>
-   <hr>
-   <button class="btn danger" onclick="logout()">इस फोन से लॉगआउट</button>
-  </div>
- </div>
+<section class="screen" id="alarmScreen">
+<div class="hero">
+<div class="eyebrow">अपनी सूचना खुद चुनें</div>
+<h2>Alarm सेटिंग</h2>
+<p>हर घटना के लिए अलग Alarm चालू या बंद करें।</p>
+</div>
+<div class="card">
+<div id="alarmList"></div>
+<button class="btn" onclick="saveAlarmSettings()">Alarm सेटिंग सुरक्षित करें</button>
+</div>
+</section>
+
+<section class="screen" id="historyScreen">
+<div class="hero">
+<div class="eyebrow">दिन और महीने का हिसाब</div>
+<h2>खेत का Record</h2>
+<p>बिजली, Motor और Voltage से जुड़ी घटनाएँ।</p>
+</div>
+<div class="grid">
+<div class="stat"><div class="k">आज Light रही</div><div class="v" id="todayLightHours">--</div></div>
+<div class="stat"><div class="k">आज Motor चली</div><div class="v" id="todayMotorHours">--</div></div>
+</div>
+<div class="card"><h3>हाल की घटनाएँ</h3><div id="historyList"><p class="note">अभी कोई Record नहीं है।</p></div></div>
+</section>
+
+<section class="screen" id="settingsScreen">
+<div class="hero">
+<div class="eyebrow">आपकी जानकारी</div>
+<h2>सेटिंग</h2>
+<p>फोन और खेत की जानकारी यहाँ मिलेगी।</p>
+</div>
+<div class="card">
+<div class="field"><label>किसान का नाम</label><input id="settingName"></div>
+<div class="field"><label>Khet ID</label><input id="settingId" readonly></div>
+<div class="field"><label>इस फोन का उपयोग</label><input id="settingRole" readonly></div>
+<button class="btn" onclick="saveProfile()">नाम सुरक्षित करें</button>
+<button class="btn secondary" onclick="showPairCode()">दूसरे फोन को जोड़ें</button>
+<div id="pairArea" class="hidden">
+<div id="qrBox"><div id="qrcode"></div></div>
+<p class="note" style="text-align:center">दूसरे फोन से यह QR स्कैन करें या Khet ID लिखें:</p>
+<p id="pairId" style="text-align:center;font-weight:bold;letter-spacing:1px"></p>
+</div>
+</div>
+<div class="card">
+<h3>योजना</h3>
+<div class="stat"><div class="k">मुफ्त परीक्षण</div><div class="v">7 दिन</div><div class="hint">भुगतान सुविधा अभी जोड़ी नहीं गई है।</div></div>
+<p class="note">₹99 मासिक योजना के लिए सुरक्षित भुगतान और सदस्यता व्यवस्था अलग से बनानी होगी।</p>
+</div>
+<div class="card">
+<h3>ऐप की जानकारी</h3>
+<p class="note">Khet Guard • परीक्षण संस्करण</p>
+<button class="btn secondary" onclick="resetLocalSetup()">इस फोन का सेटअप हटाएँ</button>
+</div>
 </section>
 </div>
 
-<div id="toast"></div>
+<nav class="nav" id="nav">
+<button class="active" onclick="go('homeScreen',this)"><span>⌂</span>होम</button>
+<button onclick="go('cameraScreen',this)" id="cameraNav"><span>◉</span>Camera</button>
+<button onclick="go('alarmScreen',this)"><span>♧</span>Alarm</button>
+<button onclick="go('historyScreen',this)"><span>▤</span>Record</button>
+<button onclick="go('settingsScreen',this)"><span>⚙</span>सेटिंग</button>
+</nav>
+<div class="toast" id="toast"></div>
+<div class="modal" id="alarmModal">
+<div class="modalbox">
+<div class="bigicon">🔔</div>
+<div class="eyebrow">खेत गार्ड सूचना</div>
+<h2 id="alarmMessage">Light आ गई है</h2>
+<button class="btn" onclick="stopAlarm()">Alarm बंद करो</button>
+</div>
+</div>
 <script>
-/* FIREBASE CONFIG */
-const firebaseConfig = {
- apiKey: "AIzaSyD4example_REPLACE_WITH_YOUR_EXISTING_KEY",
- authDomain: "khetlight-pro.firebaseapp.com",
- databaseURL: "https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",
- projectId: "khetlight-pro",
- storageBucket: "khetlight-pro.firebasestorage.app",
- messagingSenderId: "REPLACE_WITH_YOUR_EXISTING_SENDER_ID",
- appId: "REPLACE_WITH_YOUR_EXISTING_APP_ID"
+const firebaseConfig={
+apiKey:"AIzaSyClB2OyMjLwYs0LD4h4BJ5NlZCn6ErZL1c",
+authDomain:"khetlight-pro.firebaseapp.com",
+databaseURL:"https://khetlight-pro-default-rtdb.asia-southeast1.firebasedatabase.app",
+projectId:"khetlight-pro",
+storageBucket:"khetlight-pro.firebasestorage.app",
+messagingSenderId:"1050487455973",
+appId:"1:1050487455973:web:845ec9a94bb2bfdeac540c"
 };
 
-/*
- IMPORTANT:
- Replace the example apiKey, senderId and appId above with the
- exact values from your existing Firebase Web App configuration.
-*/
-
-let auth=null,db=null,currentUser=null;
-let currentMode="field",currentKhet="",currentName="";
-let cameraStream=null,cameraTimer=null,heartbeatTimer=null;
-let historyRef=null,latestRef=null,requestRef=null;
-let lastPhotoRequest=0,lastHeartbeat=0;
-let cameraBusy=false,dbReady=false;
-let lastLight=null,lastMotor=null;
-let currentPhoto=null;
+let auth=null,db=null,latest=null,stream=null;
+let readTimer=null,photoTimer=null,heartbeatTimer=null;
+let lastPhotoRequest=0,lastSentPhoto=0;
+let lastAlarmState={},alarmAudio=null,alarmStopTimer=null;
+let historyCache=[],ocrBusy=false,lastUnit=null;
+let calibrationImage=null,calibrationContext=null;
+let calibrationCanvas=null,lastNeedleReading=null;
+let offlineTimer=null,qrScanner=null;
+const alarmStable={};
 
 const $=id=>document.getElementById(id);
+const get=(k,d='')=>localStorage.getItem(k)??d;
+const set=(k,v)=>localStorage.setItem(k,String(v));
 
-function toast(message){
- const el=$("toast");
- el.textContent=message;
- el.style.display="block";
- clearTimeout(el._timer);
- el._timer=setTimeout(()=>el.style.display="none",2800);
+const alarmDefs=[
+['lightOn','Light आने पर','⚡'],
+['lightOff','Light जाने पर','🌙'],
+['motorOn','Motor चालू होने पर','⚙'],
+['motorOff','Motor बंद होने पर','⏹'],
+['voltageLow','Voltage कम होने पर','↘'],
+['voltageHigh','Voltage ज्यादा होने पर','↗'],
+['batteryLow','खेत फोन की Battery कम होने पर','🔋'],
+['offline','खेत फोन से खबर बंद होने पर','📡']
+];
+
+function toast(msg){
+$('toast').textContent=msg;
+$('toast').classList.add('show');
+setTimeout(()=>$('toast').classList.remove('show'),2400);
 }
 
-function setConnection(text,color){
- $("connectionStatus").textContent="● "+text;
- $("connectionStatus").style.color=color||"var(--muted)";
+function go(id,btn){
+document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));
+$(id).classList.add('active');
+document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+if(btn)btn.classList.add('active');
+if(id==='historyScreen')renderHistory();
+if(id==='alarmScreen')renderAlarms();
+if(id==='cameraScreen')loadCalibration();
 }
 
-function safeId(value){
- return String(value||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"").slice(0,30);
+function roleChanged(){
+let r=$('setupRole').value;
+$('homeJoin').classList.toggle('hidden',r!=='home');
+$('fieldCreate').classList.toggle('hidden',r!=='field');
 }
 
-function startFirebase(){
- try{
-  if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-  auth=firebase.auth();
-  db=firebase.database();
-  auth.onAuthStateChanged(async user=>{
-   if(!user)return;
-   currentUser=user;
-   dbReady=true;
-   setConnection("Connected","var(--green)");
-   const saved=loadProfile();
-   if(saved){
-    currentName=saved.name;
-    currentKhet=saved.khet;
-    currentMode=saved.mode;
-    openDashboard();
-   }
-  });
-  auth.signInAnonymously().catch(e=>{
-   setConnection("Auth Error","var(--red)");
-   console.error(e);
-   toast("Firebase login नहीं हुआ: "+e.message);
-  });
- }catch(e){
-  console.error(e);
-  setConnection("Firebase Error","var(--red)");
-  toast("Firebase configuration जाँचें");
- }
+function makeId(){
+let a=new Uint8Array(18);
+crypto.getRandomValues(a);
+return 'KG-'+Array.from(a,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
 }
 
-function loadProfile(){
- try{
-  const raw=localStorage.getItem("khetguard_profile");
-  if(!raw)return null;
-  const p=JSON.parse(raw);
-  if(!p.name||!p.khet||!p.mode)return null;
-  return p;
- }catch(e){return null}
+function finishSetup(){
+let name=$('setupName').value.trim();
+let role=$('setupRole').value;
+if(!name){toast('पहले अपना नाम लिखें');return;}
+let id=role==='field'?makeId():$('joinId').value.trim().toUpperCase();
+if(role==='home'&&!id){toast('Khet ID लिखें या QR स्कैन करें');return;}
+set('kg_name',name);
+set('kg_role',role);
+set('kg_id',id);
+set('kg_meter',get('kg_meter','digital'));
+bootApp();
 }
 
-function saveProfileLocal(){
- localStorage.setItem("khetguard_profile",JSON.stringify({
-  name:currentName,khet:currentKhet,mode:currentMode
- }));
+function bootApp(){
+if(!get('kg_id'))return;
+try{
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+auth=firebase.auth();
+db=firebase.database();
+}catch(e){
+toast('Firebase शुरू नहीं हुआ: '+e.message);
+return;
+}
+$('setupScreen').classList.remove('active');
+$('nav').style.display='grid';
+$('rolePill').textContent=get('kg_role')==='field'?'🌾 खेत फोन':'🏠 घर फोन';
+$('welcomeName').textContent='नमस्ते '+get('kg_name','किसान जी');
+$('settingName').value=get('kg_name');
+$('settingId').value=get('kg_id');
+$('settingRole').value=get('kg_role')==='field'?'खेत वाला फोन':'घर वाला फोन';
+$('meterTypePill').textContent=get('kg_meter')==='analog'?'सुई वाला मीटर':get('kg_meter')==='both'?'दोनों मीटर':'डिजिटल मीटर';
+$('meterType').value=get('kg_meter','digital');
+$('minVoltage').value=get('kg_minV','180');
+$('maxVoltage').value=get('kg_maxV','250');
+$('cameraNav').classList.toggle('hidden',get('kg_role')!=='field');
+go('homeScreen',document.querySelector('.nav button'));
+renderAlarms();
+connectFirebase();
 }
 
-function startSetup(){
- const name=$("userName").value.trim();
- const khet=safeId($("khetId").value);
- const mode=$("phoneMode").value;
-
- if(!name||!khet){
-  toast("नाम और Khet ID भरें");
-  return;
- }
- if(khet.length<3){
-  toast("Khet ID कम से कम 3 अक्षर की रखें");
-  return;
- }
- currentName=name;
- currentKhet=khet;
- currentMode=mode;
- saveProfileLocal();
- if(!dbReady){
-  toast("Firebase कनेक्ट होने की प्रतीक्षा करें");
-  return;
- }
- openDashboard();
+async function connectFirebase(){
+try{
+if(!auth.currentUser)await auth.signInAnonymously();
+let id=get('kg_id');
+db.ref('devices/'+id+'/latest').on('value',s=>{
+latest=s.val();
+if(latest)updateDashboard(latest);
+});
+db.ref('devices/'+id+'/history').limitToLast(100).on('value',s=>{
+historyCache=Object.values(s.val()||{}).sort((a,b)=>(b.ts||0)-(a.ts||0));
+renderHistory();
+});
+if(get('kg_role')==='field'){
+startHeartbeat();
+listenPhotoRequest();
+}else{
+startOfflineWatch();
+}
+$('connectionText').textContent='Firebase जुड़ा';
+$('liveDot').classList.add('on');
+}catch(e){
+$('connectionText').textContent='कनेक्शन नहीं जुड़ा';
+toast('Firebase कनेक्शन समस्या: '+e.message);
+}
 }
 
-function openDashboard(){
- $("setupPage").classList.add("hidden");
- $("mainPage").classList.remove("hidden");
- $("welcomeName").textContent="नमस्ते, "+currentName;
- $("displayKhetId").textContent="ID: "+currentKhet;
- $("modeBadge").textContent=currentMode==="field"?"FIELD PHONE":"HOME PHONE";
- $("settingName").value=currentName;
- $("settingKhetId").value=currentKhet;
- $("settingMode").value=currentMode;
- connectKhet();
+function updateDashboard(d){
+$('lightValue').textContent=d.light===true?'चालू':d.light===false?'बंद':'--';
+$('lightValue').className='v '+(d.light===true?'green':d.light===false?'red':'');
+$('lightHint').textContent=d.light===true?'खेत में बिजली है':d.light===false?'बिजली नहीं है':'Reading नहीं मिली';
+$('voltageValue').textContent=d.voltage!=null?Number(d.voltage).toFixed(1)+' V':'-- V';
+$('homeVoltage').textContent=d.voltage!=null?Number(d.voltage).toFixed(1)+' V':'--';
+$('homeAmpere').textContent=d.ampere!=null?Number(d.ampere).toFixed(1)+' A':'--';
+$('motorValue').textContent=d.motor===true?'चालू':d.motor===false?'बंद':'--';
+$('motorValue').className='v '+(d.motor===true?'green':d.motor===false?'red':'');
+$('batteryValue').textContent=d.battery!=null?d.battery+'%':'--%';
+$('unitValue').textContent=d.unit!=null?d.unit:'--';
+$('readingHint').textContent=d.readingSource||'खेत फोन से मिली जानकारी';
+$('lastUpdate').textContent='आखिरी जानकारी: '+(d.timeText||'--');
+$('heroStatus').textContent=d.light===true?'खेत में Light चालू है':d.light===false?'खेत में Light बंद है':'खेत से जानकारी का इंतज़ार है';
+if(d.photo){
+$('latestPhoto').src=d.photo;
+$('latestPhoto').classList.remove('hidden');
+$('photoEmpty').classList.add('hidden');
+}
+checkAlarms(d);
 }
 
-function connectKhet(){
- if(!dbReady||!currentKhet)return;
- const base="devices/"+currentKhet;
- latestRef=db.ref(base+"/latest");
- historyRef=db.ref(base+"/history");
- requestRef=db.ref(base+"/requests/photo");
- if(currentMode==="home"){
-  listenLatest();
-  listenHistory();
-  listenHeartbeat();
-  listenPhotoRequests();
- }else{
-  publishHeartbeat();
-  clearInterval(heartbeatTimer);
-  heartbeatTimer=setInterval(publishHeartbeat,20000);
-  listenPhotoRequests();
- }
+function saveMeterType(){
+set('kg_meter',$('meterType').value);
+$('meterTypePill').textContent=$('meterType').value==='analog'?'सुई वाला मीटर':$('meterType').value==='both'?'दोनों मीटर':'डिजिटल मीटर';
+toast('मीटर का प्रकार सुरक्षित हुआ');
 }
 
-function listenLatest(){
- latestRef.on("value",snap=>{
-  const data=snap.val();
-  if(!data)return;
-  renderLatest(data);
- });
-}
-
-function renderLatest(data){
- $("lastUpdated").textContent=data.timeText||"डेटा प्राप्त";
- $("voltageValue").textContent=validNumber(data.voltage)?data.voltage+" V":"-- V";
- $("ampereValue").textContent=validNumber(data.ampere)?data.ampere+" A":"-- A";
- $("unitValue").textContent=validNumber(data.unit)?data.unit:"--";
- showStatus("lightValue",data.light);
- showStatus("motorValue",data.motor);
- if(data.photo){
-  currentPhoto=data.photo;
-  $("latestPhotoBox").innerHTML=
-   '<img class="photo" alt="Field camera photo" src="'+data.photo+'">';
- }
-}
-
-function validNumber(v){
- return v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
-}
-
-function showStatus(id,value){
- const el=$(id);
- if(value===true||value==="ON"){
-  el.textContent="ON";el.className="value green";
- }else if(value===false||value==="OFF"){
-  el.textContent="OFF";el.className="value red";
- }else{
-  el.textContent="Unknown";el.className="value yellow";
- }
-}
-
-function listenHistory(){
- historyRef.limitToLast(50).on("value",snap=>{
-  const list=[];
-  snap.forEach(child=>list.push(child.val()));
-  list.reverse();
-  $("historyList").innerHTML="";
-  if(!list.length){
-   $("historyList").innerHTML='<p class="sub">अभी कोई रिकॉर्ड नहीं है।</p>';
-   return;
-  }
-  list.forEach(item=>{
-   const div=document.createElement("div");
-   div.className="event";
-   const title=document.createElement("strong");
-   title.textContent=item.title||"Monitoring record";
-   const detail=document.createElement("div");
-   detail.className="sub";
-   detail.textContent=(item.timeText||"")+(item.detail?" • "+item.detail:"");
-   div.append(title,detail);
-   $("historyList").appendChild(div);
-  });
- });
-}
-
-function listenHeartbeat(){
- db.ref("devices/"+currentKhet+"/heartbeat").on("value",snap=>{
-  const d=snap.val();
-  if(!d||!d.time){
-   $("fieldStatus").textContent="Offline";
-   $("fieldStatus").className="value red";
-   return;
-  }
-  const online=(Date.now()-d.time)<65000;
-  $("fieldStatus").textContent=online?"Online":"Offline";
-  $("fieldStatus").className="value "+(online?"green":"red");
- });
-}
-
-async function publishHeartbeat(){
- if(currentMode!=="field"||!dbReady||!currentKhet)return;
- try{
-  await db.ref("devices/"+currentKhet+"/heartbeat").set({
-   time:Date.now(),name:currentName,mode:"field"
-  });
-  $("fieldStatus").textContent="Online";
-  $("fieldStatus").className="value green";
- }catch(e){console.error(e)}
-}
-
-function addHistory(title,detail){
- if(!dbReady||!currentKhet)return;
- const item={
-  title,detail:detail||"",
-  time:Date.now(),
-  timeText:new Date().toLocaleString("hi-IN")
- };
- db.ref("devices/"+currentKhet+"/history").push(item).catch(console.error);
-}
-
-function listenPhotoRequests(){
- if(!requestRef)return;
- requestRef.on("value",snap=>{
-  const request=snap.val();
-  if(!request||!request.time)return;
-  if(request.time<=lastPhotoRequest)return;
-  lastPhotoRequest=request.time;
-  if(currentMode==="field"){
-   if(cameraStream)captureAndPublish();
-   else toast("घर से फोटो की माँग आई है। कैमरा चालू करें।");
-  }
- });
-}
-
-async function requestPhoto(){
- if(currentMode!=="home"){
-  toast("फोटो माँगने के लिए Home Phone मोड चाहिए");
-  return;
- }
- if(!dbReady)return toast("Firebase कनेक्ट नहीं है");
- try{
-  await requestRef.set({
-   time:Date.now(),
-   requestedBy:currentName
-  });
-  toast("Field Phone को फोटो की माँग भेज दी गई");
- }catch(e){
-  toast("फोटो माँग नहीं भेज सके");
-  console.error(e);
- }
-}
-
-async function publishData(data){
- if(!dbReady||!currentKhet)return;
- const payload={
-  ...data,
-  time:Date.now(),
-  timeText:new Date().toLocaleString("hi-IN"),
-  updatedBy:currentName
- };
- try{
-  await latestRef.update(payload);
-  addHistory("नई रीडिंग","वोल्टेज: "+(data.voltage??"Unknown"));
- }catch(e){
-  console.error(e);
-  toast("डेटा सेव नहीं हुआ: Firebase Rules जाँचें");
- }
-}
-
-function saveManualReading(){
- if(currentMode!=="field"){
-  toast("रीडिंग Field Phone से दर्ज करें");
-  return;
- }
- const voltage=$("manualVoltage").value;
- const ampere=$("manualAmpere").value;
- const unit=$("manualUnit").value;
- const data={};
- data.voltage=voltage!==""?Number(voltage):null;
- data.ampere=ampere!==""?Number(ampere):null;
- data.unit=unit!==""?Number(unit):null;
- publishData(data);
- toast("रीडिंग सेव करने का अनुरोध भेजा गया");
+function saveThresholds(){
+let a=Number($('minVoltage').value),b=Number($('maxVoltage').value);
+if(!a||!b||a>=b){toast('Voltage की दोनों सीमाएँ सही भरें');return;}
+set('kg_minV',a);
+set('kg_maxV',b);
+toast('Voltage सीमा सुरक्षित हुई');
 }
 
 async function startCamera(){
- if(currentMode!=="field"){
-  toast("कैमरा केवल Field Phone पर चालू होगा");
-  return;
- }
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-  toast("इस ब्राउज़र में कैमरा उपलब्ध नहीं है");
-  return;
- }
- try{
-  cameraStream=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},
-   audio:false
-  });
-  $("cameraVideo").srcObject=cameraStream;
-  await $("cameraVideo").play();
-  $("cameraMessage").textContent="कैमरा चालू है";
-  toast("कैमरा चालू हो गया");
-  captureNow();
-  clearInterval(cameraTimer);
-  cameraTimer=setInterval(captureAndPublish,60000);
- }catch(e){
-  console.error(e);
-  toast("कैमरा अनुमति दें और HTTPS पर खोलें");
- }
+if(get('kg_role')!=='field'){toast('Camera केवल खेत वाले फोन पर चालू होगा');return;}
+if(!navigator.mediaDevices?.getUserMedia){toast('इस ब्राउज़र में Camera उपलब्ध नहीं');return;}
+try{
+stream=await navigator.mediaDevices.getUserMedia({
+video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},
+audio:false
+});
+$('cameraVideo').srcObject=stream;
+await $('cameraVideo').play();
+$('cameraStatus').textContent='Camera चालू है। 30 सेकंड में Reading जाँची जाएगी।';
+$('cameraGuide').classList.add('good');
+clearInterval(readTimer);
+clearInterval(photoTimer);
+await processFrame(false);
+readTimer=setInterval(()=>processFrame(false),30000);
+photoTimer=setInterval(()=>processFrame(true),300000);
+toast('Camera चालू हो गया');
+}catch(e){
+toast('Camera चालू नहीं हुआ: '+e.message);
+}
 }
 
 function stopCamera(){
- if(cameraStream){
-  cameraStream.getTracks().forEach(track=>track.stop());
-  cameraStream=null;
+if(stream)stream.getTracks().forEach(t=>t.stop());
+stream=null;
+clearInterval(readTimer);
+clearInterval(photoTimer);
+$('cameraVideo').srcObject=null;
+$('cameraStatus').textContent='Camera बंद है।';
+$('cameraGuide').classList.remove('good');
+toast('Camera बंद किया');
+}
+
+function makeFrame(){
+let v=$('cameraVideo');
+if(!v.videoWidth)return null;
+let c=document.createElement('canvas');
+let scale=Math.min(900/v.videoWidth,1);
+c.width=Math.round(v.videoWidth*scale);
+c.height=Math.round(v.videoHeight*scale);
+c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+return c;
+}
+
+async function ocrRead(canvas){
+if(!window.Tesseract||ocrBusy)return null;
+ocrBusy=true;
+try{
+let r=await Tesseract.recognize(canvas,'eng',{logger:()=>{}});
+let txt=(r.data.text||'').replace(/,/g,'');
+let nums=(txt.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+return {numbers:nums,text:txt};
+}catch(e){
+return null;
+}finally{
+ocrBusy=false;
+}
+}
+
+/* ANALOG METER CALIBRATION */
+
+function calibrationKey(type){
+return 'kg_cal_'+get('kg_id')+'_'+type;
+}
+
+function getCalibration(type){
+try{
+return JSON.parse(get(calibrationKey(type),'null'));
+}catch(e){return null;}
+}
+
+function loadCalibration(){
+let type=$('calType').value;
+let c=getCalibration(type);
+if(!c)return;
+$('calMin').value=c.min;
+$('calMax').value=c.max;
+$('calStart').value=c.start;
+$('calEnd').value=c.end;
+$('calX').value=c.cx;
+$('calY').value=c.cy;
+$('calStatus').textContent='पहले से सुरक्षित Calibration मिली।';
+}
+
+function loadCalibrationImage(e){
+let f=e.target.files?.[0];
+if(!f)return;
+let url=URL.createObjectURL(f);
+let img=new Image();
+img.onload=()=>{
+calibrationImage=img;
+calibrationCanvas=$('calCanvas');
+let scale=Math.min(1200/img.width,1);
+calibrationCanvas.width=Math.round(img.width*scale);
+calibrationCanvas.height=Math.round(img.height*scale);
+calibrationContext=calibrationCanvas.getContext('2d',{willReadFrequently:true});
+calibrationContext.drawImage(img,0,0,calibrationCanvas.width,calibrationCanvas.height);
+$('calStatus').textContent='Photo लोड हुई। सही मीटर का डायल चुनकर Calibration करें।';
+URL.revokeObjectURL(url);
+};
+img.onerror=()=>toast('Photo नहीं खुली');
+img.src=url;
+}
+
+function suggestScale(){
+if(!calibrationCanvas){toast('पहले Photo चुनें');return;}
+toast('OCR चल रहा है...');
+ocrRead(calibrationCanvas).then(r=>{
+if(!r||!r.numbers.length){
+$('calStatus').textContent='Scale के नंबर साफ नहीं पढ़े गए। न्यूनतम और अधिकतम नंबर खुद जाँचें।';
+return;
+}
+let nums=[...new Set(r.numbers.filter(n=>n>=0&&n<=2000))].sort((a,b)=>a-b);
+if(nums.length<2){
+$('calStatus').textContent='दो सही Scale नंबर नहीं मिले। नंबर खुद भरें।';
+return;
+}
+$('calMin').value=nums[0];
+$('calMax').value=nums[nums.length-1];
+$('calStatus').textContent='OCR सुझाव: '+nums.join(', ')+'. सही शुरुआती और आखिरी Scale नंबर जाँचकर सुरक्षित करें।';
+});
+}
+
+function saveCalibration(){
+let type=$('calType').value;
+let min=Number($('calMin').value),max=Number($('calMax').value);
+let start=Number($('calStart').value),end=Number($('calEnd').value);
+let cx=Number($('calX').value),cy=Number($('calY').value);
+if(![min,max,start,end,cx,cy].every(Number.isFinite)||max<=min||start===end||cx<0||cx>100||cy<0||cy>100){
+toast('Calibration के सभी नंबर सही भरें');
+return;
+}
+let cfg={type,min,max,start,end,cx,cy,updated:Date.now()};
+set(calibrationKey(type),JSON.stringify(cfg));
+$('calStatus').textContent='Calibration सुरक्षित हुई। अब Photo पर सुई जाँच सकते हैं।';
+toast('Calibration सुरक्षित हुई');
+}
+
+function normalizeAngle(a){
+return (a%360+360)%360;
+}
+
+function angleDistance(a,b){
+return Math.abs(((a-b+540)%360)-180);
+}
+
+function findNeedleAngle(canvas,cfg){
+let ctx=canvas.getContext('2d',{willReadFrequently:true});
+let w=canvas.width,h=canvas.height;
+let im=ctx.getImageData(0,0,w,h),data=im.data;
+let cx=w*cfg.cx/100,cy=h*cfg.cy/100;
+let maxR=Math.min(w,h)*.43,minR=maxR*.22;
+let scores=[];
+for(let angle=0;angle<360;angle++){
+let score=0,count=0,rad=angle*Math.PI/180;
+for(let r=minR;r<maxR;r+=2){
+let x=Math.round(cx+Math.cos(rad)*r);
+let y=Math.round(cy+Math.sin(rad)*r);
+if(x<1||y<1||x>=w-1||y>=h-1)continue;
+let i=(y*w+x)*4;
+let brightness=(data[i]+data[i+1]+data[i+2])/3;
+if(brightness<105)score+=(105-brightness);
+count++;
+}
+scores.push({angle,score:count?score/count:0});
+}
+let low=normalizeAngle(cfg.start);
+let span=normalizeAngle(cfg.end-cfg.start);
+let valid=scores.filter(s=>normalizeAngle(s.angle-low)<=span);
+if(!valid.length)return null;
+valid.sort((a,b)=>b.score-a.score);
+let best=valid[0];
+if(!best||best.score<5)return null;
+let nearby=valid.filter(s=>angleDistance(s.angle,best.angle)<=3);
+let total=0,weight=0;
+nearby.forEach(s=>{
+let wt=Math.max(.01,s.score);
+total+=s.angle*wt;weight+=wt;
+});
+return {angle:weight?total/weight:best.angle,confidence:best.score};
+}
+
+function angleToValue(angle,cfg){
+let span=normalizeAngle(cfg.end-cfg.start);
+let travelled=normalizeAngle(angle-cfg.start);
+if(travelled>span)return null;
+let ratio=travelled/span;
+if(ratio<0||ratio>1)return null;
+return cfg.min+ratio*(cfg.max-cfg.min);
+}
+
+async function analyzeCalibrationImage(){
+if(!calibrationCanvas){toast('पहले मीटर की Photo चुनें');return;}
+let cfg=getCalibration($('calType').value);
+if(!cfg){toast('पहले Calibration सुरक्षित करें');return;}
+let result=findNeedleAngle(calibrationCanvas,cfg);
+if(!result){
+$('calResult').textContent='Unknown';
+$('calStatus').textContent='सुई स्पष्ट नहीं मिली। केंद्र और कोण जाँचें।';
+return;
+}
+let value=angleToValue(result.angle,cfg);
+if(value===null||!Number.isFinite(value)){
+$('calResult').textContent='Unknown';
+$('calStatus').textContent='सुई निर्धारित Scale के बाहर है।';
+return;
+}
+lastNeedleReading={type:cfg.type,value,angle:result.angle,confidence:result.confidence,ts:Date.now()};
+$('calResult').textContent=value.toFixed(1)+(cfg.type==='voltage'?' V':' A');
+$('calStatus').textContent='सुई का कोण '+result.angle.toFixed(1)+'° | Confidence '+result.confidence.toFixed(1)+'. वास्तविक मीटर से मिलान करें।';
+toast('Photo analysis पूरा हुआ');
  }
- clearInterval(cameraTimer);
- $("cameraVideo").srcObject=null;
- $("cameraMessage").textContent="कैमरा बंद है";
+ 
+/* CAMERA READING AND FIREBASE */
+
+async function processFrame(sendPhoto){
+let c=makeFrame();
+if(!c)return;
+
+let voltage=null,ampere=null,unit=null;
+let readingSource='मीटर की Reading उपलब्ध नहीं';
+
+if(get('kg_meter')==='analog'||get('kg_meter')==='both'){
+let vcfg=getCalibration('voltage');
+let acfg=getCalibration('ampere');
+
+if(vcfg){
+let r=findNeedleAngle(c,vcfg);
+if(r){
+let n=angleToValue(r.angle,vcfg);
+if(n!==null)voltage=n;
+}
+}
+if(acfg){
+let r=findNeedleAngle(c,acfg);
+if(r){
+let n=angleToValue(r.angle,acfg);
+if(n!==null)ampere=n;
+}
+}
+if(voltage!==null||ampere!==null){
+readingSource='Analog calibrated image reading; visual verification आवश्यक';
+}
 }
 
-function captureNow(){
- captureAndPublish();
+if(get('kg_meter')==='digital'){
+let ocr=await ocrRead(c);
+if(ocr&&ocr.text){
+readingSource='Digital OCR text: '+ocr.text.slice(0,100);
+}
 }
 
-async function captureAndPublish(){
- if(!cameraStream||cameraBusy)return;
- const video=$("cameraVideo");
- if(!video.videoWidth)return;
- cameraBusy=true;
- try{
-  const canvas=$("captureCanvas");
-  const maxWidth=900;
-  const scale=Math.min(1,maxWidth/video.videoWidth);
-  canvas.width=Math.round(video.videoWidth*scale);
-  canvas.height=Math.round(video.videoHeight*scale);
-  const ctx=canvas.getContext("2d");
-  ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  const photo=canvas.toDataURL("image/jpeg",0.65);
-  const reading=await analyzeImage(canvas);
-  await publishData({...reading,photo});
-  $("cameraMessage").textContent="आखिरी फोटो: "+new Date().toLocaleTimeString("hi-IN");
- }catch(e){
-  console.error(e);
-  toast("फोटो प्रोसेस नहीं हुई");
- }finally{
-  cameraBusy=false;
- }
-}
+let battery=null;
+try{
+let b=await navigator.getBattery();
+battery=Math.round(b.level*100);
+}catch(e){}
 
-async function analyzeImage(canvas){
- let text="";
- try{
-  if(window.Tesseract){
-   const result=await Tesseract.recognize(canvas,"eng");
-   text=result.data.text||"";
-  }
- }catch(e){console.log("OCR error",e)}
- const parsed=parseMeterText(text);
- return {
-  voltage:parsed.voltage,
-  ampere:parsed.ampere,
-  unit:parsed.unit,
-  light:null,
-  motor:null,
-  ocrText:text.slice(0,500),
-  source:"camera-ocr"
- };
-}
-
-function parseMeterText(text){
- const clean=String(text||"").replace(/,/g,".");
- const voltageMatch=clean.match(/(?:V|VOLT|VOLTAGE)\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)/i);
- const ampMatch=clean.match(/(?:A|AMP|CURRENT)\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i);
- const unitMatch=clean.match(/(?:KWH|UNIT|UNITS)\s*[:=]?\s*(\d+(?:\.\d+)?)/i);
- return {
-  voltage:voltageMatch?Number(voltageMatch[1]):null,
-  ampere:ampMatch?Number(ampMatch[1]):null,
-  unit:unitMatch?Number(unitMatch[1]):null
- };
-}
-  </script>
-  <script>
-function showTab(tab,button){
- ["dashboard","camera","history","settings"].forEach(name=>{
-  $(name+"Tab").classList.toggle("hidden",name!==tab);
- });
- document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
- if(button)button.classList.add("active");
-}
-
-function saveSettings(){
- const name=$("settingName").value.trim();
- const khet=safeId($("settingKhetId").value);
- const mode=$("settingMode").value;
- if(!name||!khet)return toast("नाम और Khet ID आवश्यक हैं");
- if(khet!==currentKhet){
-  if(!confirm("Khet ID बदलने पर यह फोन दूसरे खेत से जुड़ जाएगा। जारी रखें?"))return;
- }
- currentName=name;
- currentKhet=khet;
- currentMode=mode;
- saveProfileLocal();
- if(latestRef)latestRef.off();
- if(historyRef)historyRef.off();
- if(requestRef)requestRef.off();
- openDashboard();
- toast("सेटिंग सेव हो गई");
-}
-
-function logout(){
- if(!confirm("क्या इस फोन से लॉगआउट करना है?"))return;
- stopCamera();
- clearInterval(heartbeatTimer);
- if(latestRef)latestRef.off();
- if(historyRef)historyRef.off();
- if(requestRef)requestRef.off();
- localStorage.removeItem("khetguard_profile");
- currentName="";currentKhet="";
- $("mainPage").classList.add("hidden");
- $("setupPage").classList.remove("hidden");
- $("userName").value="";
- $("khetId").value="";
- toast("इस फोन से प्रोफाइल हट गई");
-}
-
-let audioContext=null;
-function playAlarm(){
- try{
-  audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();
-  if(audioContext.state==="suspended")audioContext.resume();
-  const oscillator=audioContext.createOscillator();
-  const gain=audioContext.createGain();
-  oscillator.type="sine";
-  oscillator.frequency.value=880;
-  gain.gain.value=0.12;
-  oscillator.connect(gain);
-  gain.connect(audioContext.destination);
-  oscillator.start();
-  oscillator.stop(audioContext.currentTime+0.5);
- }catch(e){console.log(e)}
- if(navigator.vibrate)navigator.vibrate([300,150,300]);
-}
-
-function testAlarm(){
- playAlarm();
- toast("अलार्म टेस्ट");
-}
-
-function checkStatusChanges(data){
- if(data.light!==null&&data.light!==undefined){
-  if(lastLight!==null&&lastLight!==data.light&&$("alarmLight").checked){
-   playAlarm();
-   toast("बिजली की स्थिति बदली है");
-  }
-  lastLight=data.light;
- }
- if(data.motor!==null&&data.motor!==undefined)lastMotor=data.motor;
-}
-
-/* Realtime data updates and alarms */
-function watchLatestForAlarm(){
- if(!latestRef)return;
- latestRef.on("value",snap=>{
-  const data=snap.val();
-  if(!data)return;
-  checkStatusChanges(data);
- });
-}
-
-/* Camera request fallback */
-function handlePendingRequest(){
- if(currentMode!=="field"||!requestRef)return;
- requestRef.once("value").then(snap=>{
-  const r=snap.val();
-  if(r&&r.time>Date.now()-120000){
-   lastPhotoRequest=r.time;
-  }
- });
-}
-
-/* Online/offline indicator */
-function monitorConnection(){
- db.ref(".info/connected").on("value",snap=>{
-  if(snap.val()===true)setConnection("Connected","var(--green)");
-  else setConnection("Offline","var(--red)");
- });
-}
-
-/* Local settings */
-function restoreAlarmSettings(){
- $("alarmLight").checked=localStorage.getItem("kg_alarm_light")!=="false";
- $("alarmOffline").checked=localStorage.getItem("kg_alarm_offline")!=="false";
- $("alarmLight").addEventListener("change",()=>{
-  localStorage.setItem("kg_alarm_light",String($("alarmLight").checked));
- });
- $("alarmOffline").addEventListener("change",()=>{
-  localStorage.setItem("kg_alarm_offline",String($("alarmOffline").checked));
- });
-}
-
-/* Simple offline warning */
-let offlineAlarmPlayed=false;
-function checkFieldOffline(){
- if(currentMode!=="home")return;
- const heartbeat=db.ref("devices/"+currentKhet+"/heartbeat");
- heartbeat.once("value").then(snap=>{
-  const d=snap.val();
-  const offline=!d||!d.time||(Date.now()-d.time)>90000;
-  $("fieldStatus").textContent=offline?"Offline":"Online";
-  $("fieldStatus").className="value "+(offline?"red":"green");
-  if(offline&&$("alarmOffline").checked&&!offlineAlarmPlayed){
-   playAlarm();
-   offlineAlarmPlayed=true;
-  }
-  if(!offline)offlineAlarmPlayed=false;
- });
-}
-
-/* Replace connection setup with alarm listeners */
-const originalConnectKhet=connectKhet;
-connectKhet=function(){
- originalConnectKhet();
- if(currentMode==="home"){
-  setTimeout(()=>{
-   watchLatestForAlarm();
-   monitorConnection();
-   clearInterval(window.offlineCheckTimer);
-   window.offlineCheckTimer=setInterval(checkFieldOffline,30000);
-  },500);
- }else{
-  handlePendingRequest();
- }
+let data={
+voltage,ampere,unit,
+light:null,motor:null,battery,
+readingSource,
+time:Date.now(),
+timeText:new Date().toLocaleString('hi-IN'),
+online:true
 };
 
-/* Photo history image display */
-function addPhotoHistory(photo){
- if(!photo)return;
- const item={
-  title:"Field photo",
-  detail:"Camera snapshot",
-  photo:photo,
-  time:Date.now(),
-  timeText:new Date().toLocaleString("hi-IN")
- };
- db.ref("devices/"+currentKhet+"/history").push(item);
+if(sendPhoto||Date.now()-lastSentPhoto>=300000){
+data.photo=c.toDataURL('image/jpeg',.48);
+lastSentPhoto=Date.now();
 }
 
-/* Battery indicator where browser supports it */
-async function readBattery(){
- try{
-  if(!navigator.getBattery)return;
-  const battery=await navigator.getBattery();
-  const update=()=>{
-   const level=Math.round(battery.level*100);
-   $("fieldStatus").title="Battery: "+level+"%";
-  };
-  update();
-  battery.addEventListener("levelchange",update);
- }catch(e){}
+await publishData(data);
+$('cameraStatus').textContent='आखिरी जाँच: '+new Date().toLocaleTimeString('hi-IN')+
+' | '+readingSource+(data.photo?' | Photo भेजी':'');
 }
 
-/* Keep tab visibility warning clear */
-document.addEventListener("visibilitychange",()=>{
- if(document.hidden&&cameraStream){
-  $("cameraMessage").textContent="फोन की स्क्रीन/ब्राउज़र बंद होने पर कैमरा रुक सकता है।";
- }
+async function publishData(data){
+let id=get('kg_id');
+if(!db)return;
+try{
+await db.ref('devices/'+id+'/latest').update(data);
+await db.ref('devices/'+id+'/heartbeat').set(Date.now());
+
+if(data.light!==null)
+await logState('light',data.light?'Light आ गई':'Light चली गई',data.light);
+
+if(data.motor!==null)
+await logState('motor',data.motor?'Motor चालू हुई':'Motor बंद हुई',data.motor);
+
+if(data.voltage!==null&&
+(data.voltage<Number(get('kg_minV','180'))||
+data.voltage>Number(get('kg_maxV','250')))){
+await addHistory('Voltage सीमा से बाहर: '+data.voltage+' V');
+}
+
+}catch(e){
+queueOffline(data);
+}
+}
+
+function startHeartbeat(){
+if(get('kg_role')!=='field')return;
+clearInterval(heartbeatTimer);
+heartbeatTimer=setInterval(async()=>{
+if(!navigator.onLine||!db)return;
+try{
+await db.ref('devices/'+get('kg_id')+'/heartbeat').set(Date.now());
+}catch(e){}
+},30000);
+}
+
+function listenPhotoRequest(){
+db.ref('devices/'+get('kg_id')+'/requests/photo').on('value',s=>{
+let v=s.val();
+if(!v||!v.ts||v.ts<=lastPhotoRequest)return;
+lastPhotoRequest=v.ts;
+if(Date.now()-lastSentPhoto<30000){
+db.ref('devices/'+get('kg_id')+'/requests/photoResult').set({status:'wait',time:Date.now()});
+return;
+}
+if(stream){
+processFrame(true).then(()=>{
+db.ref('devices/'+get('kg_id')+'/requests/photoResult').set({status:'sent',time:Date.now()});
+});
+}else{
+db.ref('devices/'+get('kg_id')+'/requests/photoResult').set({status:'camera_off',time:Date.now()});
+}
+});
+}
+
+async function requestLatestPhoto(){
+if(get('kg_role')!=='home'){
+toast('यह बटन घर वाले फोन पर इस्तेमाल करें');
+return;
+}
+let now=Date.now();
+if(now-lastPhotoRequest<30000){
+toast('अगली Photo के लिए थोड़ा इंतज़ार करें');
+return;
+}
+lastPhotoRequest=now;
+try{
+await db.ref('devices/'+get('kg_id')+'/requests/photo').set({ts:now});
+$('photoRequestText').textContent='खेत वाले फोन को Photo का अनुरोध भेज दिया है।';
+toast('Photo का अनुरोध भेज दिया');
+}catch(e){
+toast('अनुरोध नहीं भेजा जा सका');
+}
+}
+
+function queueOffline(d){
+let q=JSON.parse(get('kg_queue','[]'));
+q.push(d);
+if(q.length>100)q=q.slice(-100);
+set('kg_queue',JSON.stringify(q));
+}
+
+window.addEventListener('online',async()=>{
+let q=JSON.parse(get('kg_queue','[]'));
+if(q.length&&db){
+for(let d of q){
+try{
+await db.ref('devices/'+get('kg_id')+'/latest').update(d);
+}catch(e){return;}
+}
+set('kg_queue','[]');
+toast('रुकी हुई जानकारी भेज दी गई');
+}
 });
 
-/* Boot */
-document.addEventListener("DOMContentLoaded",()=>{
- restoreAlarmSettings();
- readBattery();
- startFirebase();
+async function testGalleryPhoto(e){
+let f=e.target.files?.[0];
+if(!f)return;
+let url=URL.createObjectURL(f);
+let img=new Image();
+img.onload=async()=>{
+let c=document.createElement('canvas');
+let scale=Math.min(900/img.width,1);
+c.width=Math.round(img.width*scale);
+c.height=Math.round(img.height*scale);
+c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+
+if(get('kg_meter')==='analog'||get('kg_meter')==='both'){
+let vcfg=getCalibration('voltage');
+let acfg=getCalibration('ampere');
+let readings=[];
+if(vcfg){
+let r=findNeedleAngle(c,vcfg);
+let n=r?angleToValue(r.angle,vcfg):null;
+if(n!==null)readings.push('Voltage: '+n.toFixed(1)+' V');
+}
+if(acfg){
+let r=findNeedleAngle(c,acfg);
+let n=r?angleToValue(r.angle,acfg):null;
+if(n!==null)readings.push('Ampere: '+n.toFixed(1)+' A');
+}
+$('cameraStatus').textContent=readings.length?readings.join(' | '):'Analog reading नहीं मिली। Calibration जाँचें।';
+}else{
+let r=await ocrRead(c);
+$('cameraStatus').textContent='Gallery OCR: '+(r?.text||'नंबर साफ नहीं पढ़े गए');
+}
+URL.revokeObjectURL(url);
+};
+img.onerror=()=>toast('Photo नहीं खुली');
+img.src=url;
+}
+
+/* ALARM SYSTEM */
+
+function alarmConfig(key){
+return JSON.parse(get('kg_alarm_'+key,JSON.stringify({
+on:false,tone:'1',duration:'10',vibrate:true,repeat:false
+})));
+}
+
+function renderAlarms(){
+$('alarmList').innerHTML=alarmDefs.map(([k,n,ic])=>{
+let c=alarmConfig(k);
+return `<div class="alarmbox">
+<div class="switchrow">
+<h4>${ic} ${n}</h4>
+<button class="switch ${c.on?'on':''}" data-alarm="${k}" onclick="toggleAlarm('${k}',this)"><i></i></button>
+</div>
+<div class="row">
+<div class="field"><label>घंटी</label>
+<select id="tone_${k}">
+<option value="1" ${c.tone==='1'?'selected':''}>घंटी 1</option>
+<option value="2" ${c.tone==='2'?'selected':''}>घंटी 2</option>
+<option value="3" ${c.tone==='3'?'selected':''}>घंटी 3</option>
+</select></div>
+<div class="field"><label>कितनी देर?</label>
+<select id="duration_${k}">
+<option value="10" ${c.duration==='10'?'selected':''}>10 सेकंड</option>
+<option value="30" ${c.duration==='30'?'selected':''}>30 सेकंड</option>
+<option value="0" ${c.duration==='0'?'selected':''}>बंद करने तक</option>
+</select></div>
+</div>
+<div class="switchrow"><span class="note">Vibration</span>
+<button class="switch ${c.vibrate?'on':''}" id="vib_${k}" onclick="this.classList.toggle('on')"><i></i></button>
+</div>
+<div class="switchrow"><span class="note">दोबारा बजे</span>
+<button class="switch ${c.repeat?'on':''}" id="rep_${k}" onclick="this.classList.toggle('on')"><i></i></button>
+</div>
+</div>`;
+}).join('');
+}
+
+function toggleAlarm(k,b){
+b.classList.toggle('on');
+}
+
+function saveAlarmSettings(){
+alarmDefs.forEach(([k])=>{
+let el=document.querySelector(`[data-alarm="${k}"]`);
+set('kg_alarm_'+k,JSON.stringify({
+on:el.classList.contains('on'),
+tone:$('tone_'+k).value,
+duration:$('duration_'+k).value,
+vibrate:$('vib_'+k).classList.contains('on'),
+repeat:$('rep_'+k).classList.contains('on')
+}));
+});
+toast('Alarm सेटिंग सुरक्षित हुई');
+}
+
+function stableValue(key,value,needed=3){
+if(value===null||value===undefined){
+delete alarmStable[key];
+return null;
+}
+let x=alarmStable[key];
+if(!x||x.value!==value)x=alarmStable[key]={value,count:1};
+else x.count++;
+return x.count>=needed?value:null;
+}
+
+function checkAlarms(d){
+if(get('kg_role')!=='home')return;
+
+let l=stableValue('light',d.light);
+let m=stableValue('motor',d.motor);
+let low=stableValue('voltageLow',d.voltage!=null?d.voltage<Number(get('kg_minV','180')):null);
+let high=stableValue('voltageHigh',d.voltage!=null?d.voltage>Number(get('kg_maxV','250')):null);
+let bat=stableValue('batteryLow',d.battery!=null?d.battery<20:null);
+
+if(l!==null&&l!==lastAlarmState.light){
+let k=l?'lightOn':'lightOff';
+if(alarmConfig(k).on)triggerAlarm(k,l?'Light आ गई है':'Light चली गई है');
+lastAlarmState.light=l;
+}
+if(m!==null&&m!==lastAlarmState.motor){
+let k=m?'motorOn':'motorOff';
+if(alarmConfig(k).on)triggerAlarm(k,m?'Motor चालू हो गई है':'Motor बंद हो गई है');
+lastAlarmState.motor=m;
+}
+if(low===true&&alarmConfig('voltageLow').on&&!lastAlarmState.voltageLow)
+triggerAlarm('voltageLow','Voltage कम है');
+if(high===true&&alarmConfig('voltageHigh').on&&!lastAlarmState.voltageHigh)
+triggerAlarm('voltageHigh','Voltage ज्यादा है');
+
+lastAlarmState.voltageLow=low===true;
+lastAlarmState.voltageHigh=high===true;
+
+if(bat===true&&alarmConfig('batteryLow').on&&!lastAlarmState.batteryLow)
+triggerAlarm('batteryLow','खेत फोन की Battery कम है');
+lastAlarmState.batteryLow=bat===true;
+}
+
+function startOfflineWatch(){
+if(get('kg_role')!=='home')return;
+clearInterval(offlineTimer);
+offlineTimer=setInterval(async()=>{
+try{
+let s=await db.ref('devices/'+get('kg_id')+'/heartbeat').once('value');
+let t=s.val(),off=!t||Date.now()-t>90000;
+$('connectionText').textContent=off?'खेत फोन से खबर बंद':'खेत फोन जुड़ा है';
+$('liveDot').classList.toggle('on',!off);
+let stableOff=stableValue('offline',off,3);
+if(stableOff===true&&alarmConfig('offline').on&&!lastAlarmState.offline)
+triggerAlarm('offline','खेत फोन से खबर आना बंद हो गया है');
+if(stableOff===false)lastAlarmState.offline=false;
+else if(stableOff===true)lastAlarmState.offline=true;
+}catch(e){}
+},30000);
+}
+
+function triggerAlarm(k,msg){
+let c=alarmConfig(k);
+$('alarmMessage').textContent=msg;
+$('alarmModal').classList.add('show');
+playTone(c.tone,c.duration,c.vibrate);
+clearTimeout(alarmStopTimer);
+if(c.duration!=='0')
+alarmStopTimer=setTimeout(stopAlarm,Number(c.duration)*1000);
+if(c.repeat){
+setTimeout(()=>{
+if($('alarmModal').classList.contains('show'))
+playTone(c.tone,c.duration,c.vibrate);
+},Number(c.duration||10)*1000+1500);
+}
+}
+
+function playTone(t,d,v){
+try{
+let C=window.AudioContext||window.webkitAudioContext;
+let ctx=new C();
+let o=ctx.createOscillator(),g=ctx.createGain();
+o.type='sine';
+o.frequency.value=t==='1'?880:t==='2'?660:1040;
+g.gain.value=.12;
+o.connect(g);
+g.connect(ctx.destination);
+o.start();
+alarmAudio={ctx,o};
+if(d!=='0')setTimeout(()=>{
+try{o.stop();ctx.close();}catch(e){}
+},Math.min(Number(d)*1000,30000));
+if(v&&navigator.vibrate)navigator.vibrate([500,250,500,250,500]);
+}catch(e){}
+}
+
+function stopAlarm(){
+clearTimeout(alarmStopTimer);
+if(alarmAudio){
+try{alarmAudio.o.stop();alarmAudio.ctx.close();}catch(e){}
+alarmAudio=null;
+}
+if(navigator.vibrate)navigator.vibrate(0);
+$('alarmModal').classList.remove('show');
+}
+
+/* HISTORY AND PAIRING */
+
+async function logState(type,msg,value){
+let key='kg_prev_'+type,prev=get(key,'');
+if(prev!==String(value)){
+set(key,value);
+await addHistory(msg);
+}
+}
+
+async function addHistory(message){
+if(!db)return;
+try{
+await db.ref('devices/'+get('kg_id')+'/history').push({
+message,
+timeText:new Date().toLocaleString('hi-IN'),
+ts:Date.now()
+});
+}catch(e){}
+}
+
+function renderHistory(){
+let list=$('historyList');
+if(!historyCache.length){
+list.innerHTML='<p class="note">अभी कोई Record नहीं है।</p>';
+return;
+}
+list.innerHTML=historyCache.slice(0,60).map(x=>
+`<div class="history"><b>${escapeHtml(x.message||'घटना')}</b><br><span class="muted">${escapeHtml(x.timeText||'')}</span></div>`
+).join('');
+}
+
+function escapeHtml(s){
+return String(s).replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+}
+
+function showPairCode(){
+let area=$('pairArea');
+area.classList.toggle('hidden');
+$('pairId').textContent=get('kg_id');
+$('qrcode').innerHTML='';
+if(window.QRCode)
+new QRCode($('qrcode'),{text:get('kg_id'),width:170,height:170});
+}
+
+async function startQrScan(){
+if(!window.Html5Qrcode){
+toast('QR Scanner अभी लोड नहीं हुआ');
+return;
+}
+try{
+qrScanner=new Html5Qrcode('qrReader');
+await qrScanner.start(
+{facingMode:'environment'},
+{fps:10,qrbox:{width:220,height:220}},
+txt=>{
+$('joinId').value=txt.trim();
+qrScanner.stop();
+toast('Khet ID मिल गई');
+}
+);
+}catch(e){
+toast('QR Camera नहीं खुला: '+e);
+}
+}
+
+function saveProfile(){
+let n=$('settingName').value.trim();
+if(!n){toast('नाम लिखें');return;}
+set('kg_name',n);
+$('welcomeName').textContent='नमस्ते '+n;
+toast('नाम सुरक्षित हुआ');
+}
+
+function resetLocalSetup(){
+if(confirm('क्या इस फोन का स्थानीय सेटअप हटाना है? Firebase का पुराना Record नहीं मिटेगा।')){
+['kg_name','kg_role','kg_id','kg_meter'].forEach(k=>localStorage.removeItem(k));
+location.reload();
+}
+}
+
+window.addEventListener('load',()=>{
+setTimeout(()=>$('welcome')?.remove(),2700);
+if(get('kg_id')){
+bootApp();
+}else{
+$('setupScreen').classList.add('active');
+roleChanged();
+}
 });
 
-/*
- IMPORTANT LIMITATIONS:
- 1. Camera OCR is an estimate, not a certified meter reading.
- 2. Camera-only light and motor detection is not implemented.
- 3. Do not treat Unknown as OFF.
- 4. Phone camera monitoring may pause when Android sleeps or closes the tab.
- 5. Firebase Database Rules must be configured securely for authenticated users.
- 6. Never use this page as a substitute for electrical safety checks.
-*/
 </script>
 </body>
 </html>
